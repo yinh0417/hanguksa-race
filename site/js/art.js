@@ -3372,6 +3372,11 @@
 
   function sceneSVG(eraId, k) {
     const e = GAME.era(eraId);
+    // 그림 파일(img/scenes/e1-1.jpg 같은)이 있으면 그걸 쓰고, 없으면 아래 SVG 그림
+    const photo = `${e.id}-${k + 1}`;
+    if ((window.SCENE_PHOTOS || []).includes(photo)) {
+      return `<svg class="scene-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" role="img" aria-label="${e.scenes[k]}"><image href="img/scenes/${photo}.jpg" width="${W}" height="${H}" preserveAspectRatio="xMidYMax slice"/></svg>`;
+    }
     const fn = SCENE_ART[e.id] && SCENE_ART[e.id][k];
     P = 's' + (++uid) + '_';
     const inner = finish(fn ? fn() : placeholder(e.id, k, e.scenes[k]));
