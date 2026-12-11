@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ko" data-version="dev">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>학생 접속 안내</title>
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">
+<link rel="stylesheet" href="css/common.css?v=dev">
+<style>
+  body { background: var(--parchment); color: var(--ink); }
+  main { width: min(820px, 100%); margin: 0 auto; padding: 32px 20px 60px; display: grid; gap: 18px; word-break: keep-all; }
+  h1, h2, p, ol { margin: 0; }
+  h1 { font-size: 2rem; }
+  h2 { font-size: 1.3rem; margin-bottom: 10px; }
+  section { background: var(--canvas); border: 1px solid var(--hairline); border-radius: 18px; padding: 24px; }
+  ol { padding-left: 1.3em; line-height: 1.8; }
+  .lead { color: var(--ink-48); line-height: 1.6; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  .url { font-weight: 700; overflow-wrap: anywhere; }
+  .poster { text-align: center; display: grid; gap: 14px; justify-items: center; }
+  .poster h2 { font-size: 2rem; margin: 0; }
+  #qr svg { width: 260px; height: 260px; display: block; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 10px; }
+  .two h3 { margin: 0 0 6px; font-size: 1.05rem; }
+  @media (max-width: 640px) { .two { grid-template-columns: 1fr; } }
+  @media print {
+    body { background: #fff; }
+    .no-print { display: none !important; }
+    section { border: 0; }
+    .poster { min-height: 90vh; align-content: center; }
+    .poster h2 { font-size: 34pt; }
+    .poster p { font-size: 18pt; }
+    #qr svg { width: 12cm; height: 12cm; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1 class="no-print">학생 접속 안내</h1>
+  <p class="lead no-print">아래 주소는 바뀌지 않아요. 선생님이 게임을 열어 두면 지금 열린 게임으로 바로 들어가고, 아직 열지 않았으면 기다렸다가 저절로 들어가요.</p>
+
+  <section class="no-print">
+    <h2>단체방 링크</h2>
+    <p>반 단체방이나 클래스룸 공지에 한 번만 올려 두세요.</p>
+    <div class="row"><span class="url" id="url"></span><button class="btn small primary" id="copy" type="button">링크 복사</button><span id="copied" aria-live="polite"></span></div>
+  </section>
+
+  <section class="poster">
+    <h2>한국사 레이스 입장</h2>
+    <div id="qr"></div>
+    <p>휴대폰 카메라로 찍으면 바로 들어가요</p>
+    <button class="btn small no-print" type="button" onclick="print()">교실 벽에 붙일 QR 인쇄</button>
+  </section>
+
+  <section class="no-print">
+    <h2>앱 설치 (처음 한 번)</h2>
+    <p>위 링크나 QR로 들어온 화면에서 설치해요. 다음부터는 홈 화면의 '한국사 레이스' 아이콘만 누르면 돼요.</p>
+    <div class="two">
+      <div><h3>안드로이드</h3><ol><li>크롬이나 삼성 인터넷으로 열어요.</li><li>'앱으로 설치'를 눌러요.</li><li>버튼이 안 보이면 브라우저 메뉴에서 '홈 화면에 추가'를 눌러요.</li></ol></div>
+      <div><h3>아이폰</h3><ol><li>Safari로 열어요.</li><li>공유 버튼(네모에 위쪽 화살표)을 눌러요.</li><li>'홈 화면에 추가'를 누르고 '추가'를 눌러요.</li></ol></div>
+    </div>
+  </section>
+
+  <section class="no-print">
+    <h2>NFC 스티커 만들기</h2>
+    <ol>
+      <li>NTAG213 스티커를 사요. 금속 책상이면 금속용 스티커가 필요해요.</li>
+      <li>휴대폰에 'NFC Tools' 앱을 설치하고 쓰기 → 레코드 추가 → URL을 골라요.</li>
+      <li>위의 링크를 붙여 넣고 쓰기를 누른 다음, 스티커를 휴대폰 뒷면에 대요.</li>
+      <li>잘 열리는지 확인하고 책상에 붙여요. 다른 사람이 내용을 바꾸지 못하게 태그 잠그기를 해 두면 좋아요.</li>
+    </ol>
+    <p class="lead" style="margin-top:10px">휴대폰 화면이 켜지고 잠금이 풀려 있어야 읽혀요. 안드로이드는 NFC를 켜야 하고, 아이폰은 XS·XR부터 그냥 대면 돼요.</p>
+  </section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+  const url = new URL('go/', location.href).href;
+  document.getElementById('url').textContent = url;
+  const q = qrcode(0, 'M');
+  q.addData(url);
+  q.make();
+  document.getElementById('qr').innerHTML = q.createSvgTag({ scalable: true, margin: 0 });
+  document.getElementById('copy').addEventListener('click', async () => {
+    let ok = true;
+    try { await navigator.clipboard.writeText(url); } catch (e) { ok = false; }
+    document.getElementById('copied').textContent = ok ? '복사했어요.' : '복사하지 못했어요. 주소를 길게 눌러 복사해 주세요.';
+  });
+</script>
+</body>
+</html>

@@ -10,6 +10,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/common.css?v=dev">
 <link rel="stylesheet" href="css/play.css?v=dev">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="img/app-192.png">
+<link rel="apple-touch-icon" href="img/app-180.png">
+<meta name="apple-mobile-web-app-title" content="한국사 레이스">
 </head>
 <body class="phone">
 <div id="offline" class="offline hidden">인터넷 연결이 끊겼어요. 다시 연결되면 그대로 이어서 달려요.</div>
@@ -17,17 +21,30 @@
 <!-- 입장 코드 -->
 <main id="sCode" class="screen hidden">
   <h1 class="logo"><span class="title-top">이동규 선생님과 함께하는</span> 한국사 복습 퀴즈 레이스</h1>
+  <div id="findCard" class="card find-card" role="status">
+    <i class="find-spin" aria-hidden="true"></i>
+    <div><b id="findTitle"></b><p id="findText"></p></div>
+  </div>
   <form id="codeForm" class="card">
     <label for="codeInput" class="big-label">큰 화면의 입장 코드 4자리</label>
     <input id="codeInput" type="tel" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" placeholder="0000">
     <p id="codeErr" class="err" role="alert"></p>
     <button class="btn primary wide" type="submit">들어가기</button>
   </form>
+  <div class="install-tip hidden"></div>
 </main>
 
 <!-- 닉네임과 차 -->
 <main id="sJoin" class="screen hidden">
   <h1 class="logo small"><span class="title-top">이동규 선생님과 함께하는</span> 한국사 복습 퀴즈 레이스</h1>
+  <!-- 지난번 이름·번호·탈것 그대로 한 번에 들어가기 -->
+  <div id="quickJoin" class="card quick hidden">
+    <div id="quickCar" class="quick-car"></div>
+    <p class="quick-nick" id="quickNick"></p>
+    <p class="quick-no" id="quickNo"></p>
+    <button id="quickGo" class="btn primary wide" type="button">입장하기</button>
+    <button id="quickEdit" class="btn" type="button">이름·번호·탈것 바꾸기</button>
+  </div>
   <form id="joinForm" class="card">
     <p id="joinNote" class="note hidden"></p>
     <label for="nickInput" class="big-label" id="nickLabel">닉네임 (10글자까지)</label>
@@ -65,6 +82,7 @@
     <h2 id="waitTitle"></h2>
     <p id="waitText" class="wait-text"></p>
     <div id="waitCount" class="wait-count hidden"></div>
+    <div class="install-tip hidden"></div>
   </div>
 </main>
 
@@ -159,5 +177,6 @@
 <script src="js/tracks.js?v=dev"></script>
 <script src="js/pictures.js?v=dev"></script>
 <script src="js/play.js?v=dev"></script>
+<script src="js/install.js?v=dev"></script>
 </body>
 </html>

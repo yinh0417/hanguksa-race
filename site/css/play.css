@@ -21,6 +21,22 @@ body.phone { background: var(--cheong-deep); color: var(--baek); min-height: 100
 }
 .car-opt[aria-checked="true"] { background: #FFF4CC; border: 3px solid var(--line); box-shadow: 0 3px 0 var(--line); }
 
+/* 지금 열린 게임 찾기, 지난번 그대로 들어가기, 앱 설치 안내 */
+.find-card { grid-template-columns: auto 1fr; align-items: center; gap: 14px; }
+.find-card p { margin: 2px 0 0; color: var(--muted); word-break: keep-all; }
+.find-card b { font-size: 1.2rem; }
+.find-spin { width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--hairline); border-top-color: var(--primary); animation: find-spin 1s linear infinite; }
+@keyframes find-spin { to { transform: rotate(360deg); } }
+.quick { justify-items: center; text-align: center; }
+.quick p { margin: 0; }
+.quick-car { width: min(48vw, 200px); }
+.quick-nick { font-size: 1.6rem; font-weight: 700; }
+.quick-no { color: var(--muted); }
+.install-tip { width: 100%; background: rgba(255,255,255,.1); color: var(--baek); border-radius: 16px; padding: 14px 16px; display: flex; gap: 12px; align-items: center; justify-content: space-between; text-align: left; word-break: keep-all; }
+.install-tip p { margin: 0; line-height: 1.5; font-size: .95rem; }
+.install-tip .btn { flex: none; }
+.install-tip.hidden { display: none; }
+
 /* 기다리기와 끝 */
 .wait, .done { margin: auto 0; text-align: center; display: grid; gap: 10px; justify-items: center; }
 .wait-car { width: min(56vw, 240px); animation: idle-bob 1.4s ease-in-out infinite; }

@@ -8,6 +8,10 @@
       ".read": "auth != null && auth.token.email === 'yinh0417@gmail.com'",
       ".write": "auth != null && auth.token.email === 'yinh0417@gmail.com'"
     },
+    "live": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email === 'yinh0417@gmail.com'"
+    },
     "rooms": {
       ".read": "auth != null && auth.token.email === 'yinh0417@gmail.com'",
       ".write": "auth != null && auth.token.email === 'yinh0417@gmail.com'",

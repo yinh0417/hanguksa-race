@@ -578,8 +578,16 @@
     SOUND.stopBgm();
     if (window.CASTER) CASTER.stop();
   }
+  // 지금 열린 방 번호를 적어 둬요: 앱 아이콘·고정 링크로 들어온 학생이 코드 없이 이 방을 찾아요
+  let liveNow;
+  function setLive(code) {
+    if (liveNow === code) return;
+    liveNow = code;
+    DB.set('live', code ? { code, at: DB.now() } : null).catch(e => console.warn('live', e));
+  }
   async function closeRoom() {
     const code = room;
+    setLive(null);
     detachRoom();
     localStorage.removeItem('hkr-teacher-room');
     if (code) await DB.remove('rooms/' + code);
@@ -628,9 +636,10 @@
 
   function onMeta() {
     if (!meta) {
-      if (room) { detachRoom(); localStorage.removeItem('hkr-teacher-room'); show('#vHome'); }
+      if (room) { setLive(null); detachRoom(); localStorage.removeItem('hkr-teacher-room'); show('#vHome'); }
       return;
     }
+    setLive(meta.status === 'finished' ? null : room);
     if (meta.status === 'lobby') { renderLobby(); if (currentView() !== '#vLobby') show('#vLobby'); }
     else if (meta.status === 'racing') { if (currentView() !== '#vRace') { show('#vRace'); buildRace(); } autoApproveReentry(); }
     else if (meta.status === 'finished') {

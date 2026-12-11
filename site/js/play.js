@@ -95,18 +95,59 @@
       online = ok;
       $('#offline').classList.toggle('hidden', ok);
     });
-    const params = new URLSearchParams(location.search);
-    const fromUrl = (params.get('room') || '').trim();
-    const code = fromUrl || readLast();
-    if (!code) {
-      show('#sCode');
-      $('#codeInput').focus();
-      // 학생이 코드를 적는 동안 로그인을 미리 해 둬요(처음 로그인은 2초쯤 걸려요)
-      if (DB.mode === 'firebase') DB.authReady().then(u => { if (!u) DB.signInStudent().catch(() => {}); });
-      return;
-    }
-    enterRoom(code, !fromUrl);
+    const fromUrl = (new URLSearchParams(location.search).get('room') || '').trim();
+    // 홈 화면 앱은 예전 방 주소로 저장됐을 수 있어서, 주소보다 지금 열린 게임을 먼저 봐요
+    const asApp = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    if (fromUrl && !asApp) { await enterRoom(fromUrl, false); watchLive().catch(() => {}); return; }
+    findGame(fromUrl);
   }
+
+  // ---------- 지금 열린 게임 찾기 ----------
+  // 선생님이 게임을 열면 live 칸에 방 번호가 적혀요. 앱 아이콘·고정 링크·NFC로 들어온 학생은
+  // 코드 없이 그 방으로 가고, 아직 안 열렸으면 기다렸다가 열리는 순간 저절로 들어가요.
+  let waiting = false, liveFirst = null;
+  function showFind(title, text) {
+    $('#findCard').classList.toggle('hidden', !title);
+    $('#findTitle').textContent = title || '';
+    $('#findText').textContent = text || '';
+    show('#sCode');
+  }
+  function showNotYet() {
+    waiting = true;
+    showFind('아직 게임이 열리지 않았어요', '선생님이 게임을 열면 저절로 들어가요. 이 화면을 켜 두세요.');
+  }
+  // 첫 소식을 돌려주고, 그 뒤로도 계속 지켜봐요
+  function watchLive() {
+    return liveFirst = liveFirst || new Promise((yes, no) => {
+      DB.on('live', v => {
+        const code = v && v.code ? String(v.code) : null;
+        yes(code);
+        if (!code) return;
+        if (waiting) enterRoom(code, true);
+        else if (phase === 'over' && room && code !== room) location.replace('play.html'); // 끝난 뒤 다음 게임이 열리면 이어서
+      }, e => { liveFirst = null; no(e); });
+    });
+  }
+  async function findGame(fromUrl) {
+    let searching = true;
+    showFind('지금 열린 게임을 찾고 있어요', '잠시만 기다려 주세요.');
+    cancelFind = () => { searching = false; };
+    let code = null, canWait = true;
+    try {
+      if (!(await timed(DB.authReady(), 8000))) await timed(DB.signInStudent(), 12000);
+      code = await timed(watchLive(), 8000);
+    } catch (e) { console.warn(e); canWait = /timeout/.test(e && e.message || ''); }
+    if (!code) code = fromUrl || null;
+    if (!code && readLast()) {
+      const m = await timed(DB.get(`rooms/${readLast()}/meta`), 8000).catch(() => null);
+      if (m && m.status !== 'finished') code = readLast(); else forgetLast();
+    }
+    if (!searching) return; // 찾는 동안 학생이 코드를 직접 넣었어요
+    if (code) enterRoom(code, true);
+    else if (canWait) showNotYet();
+    else showFind(); // 자동 찾기를 쓸 수 없으면 예전처럼 코드만
+  }
+  let cancelFind = () => {};
 
   $('#codeForm').addEventListener('submit', e => {
     e.preventDefault();
@@ -120,6 +161,8 @@
   let listening = false;
   async function enterRoom(code, quiet, tries) {
     tries = tries || 1;
+    waiting = false;
+    cancelFind();
     if (tries === 1) msg('게임에 연결하는 중…', '잠시만 기다려 주세요.');
     try {
       const u0 = await timed(DB.authReady(), 8000).catch(() => null);
@@ -136,7 +179,7 @@
       ]);
       if (!m) {
         forgetLast();
-        show('#sCode');
+        showNotYet();
         if (!quiet) $('#codeErr').textContent = '이 코드로 열린 게임이 없어요. 큰 화면의 숫자 4자리를 다시 확인해 주세요.';
         return;
       }
@@ -183,7 +226,7 @@
       return;
     }
     if (!myP) { showJoin(); return; }
-    if (myP.status === 'rejected') { showJoin('선생님이 닉네임을 바꿔 달라고 했어요. 다른 닉네임으로 다시 입장해 주세요.'); return; }
+    if (myP.status === 'rejected') { try { localStorage.removeItem('hkr-me'); } catch (e) { /* 무시 */ } showJoin('선생님이 닉네임을 바꿔 달라고 했어요. 다른 닉네임으로 다시 입장해 주세요.'); return; }
     if (myP.status === 'pending') { showWait('pending'); return; }
     if (meta.status === 'lobby') { showWait('ready'); return; }
     if (meta.status === 'racing') {
@@ -237,6 +280,9 @@
       }));
     }
     markTakenNumbers();
+    if (!$('#sJoin').classList.contains('hidden') && !note) return; // 다른 친구 소식이 올 때마다 화면을 되돌리지 않아요
+    fillLastMe();
+    showQuick(!note && noChoice != null && carChoice != null && !!$('#nickInput').value);
     const noteEl = $('#joinNote');
     noteEl.textContent = note || '';
     noteEl.classList.toggle('hidden', !note);
@@ -245,6 +291,35 @@
       show('#sJoin');
     }
   }
+
+  // ---------- 지난번 이름·번호·탈것 ----------
+  function rememberMe(p) { try { localStorage.setItem('hkr-me', JSON.stringify({ nick: p.nick, no: p.no, car: p.car })); } catch (e) { /* 무시 */ } }
+  function fillLastMe() {
+    let m = null;
+    try { m = JSON.parse(localStorage.getItem('hkr-me')); } catch (e) { /* 무시 */ }
+    if (!m || noChoice != null || carChoice != null || $('#nickInput').value) return;
+    const noBtn = $(`#noPick .no-opt[data-no="${+m.no}"]`);
+    if (!noBtn || !A.CARS[m.car] || G.bannedWordIn(m.nick || '')) return;
+    $('#nickInput').value = Array.from(String(m.nick || '')).slice(0, C.maxNick).join('');
+    noBtn.click();
+    viewCar = m.car;
+    $('#cvPick').click();
+    $('#quickCar').innerHTML = A.carSVG(m.car);
+    $('#quickNick').textContent = $('#nickInput').value;
+    $('#quickNo').textContent = `${m.no}번 · ${A.CARS[m.car].name}`;
+  }
+  function showQuick(on) {
+    $('#quickJoin').classList.toggle('hidden', !on);
+    $('#joinForm').classList.toggle('hidden', on);
+    $('#quickGo').disabled = false;
+    $('#quickGo').textContent = '입장하기';
+  }
+  $('#quickEdit').addEventListener('click', () => showQuick(false));
+  $('#quickGo').addEventListener('click', () => {
+    $('#quickGo').disabled = true;
+    $('#quickGo').textContent = '들어가는 중…';
+    $('#joinForm').dispatchEvent(new Event('submit', { cancelable: true }));
+  });
 
   // ---------- 탈것 크게 보기 ----------
   let viewCar = null;
@@ -294,6 +369,7 @@
 
   // 입장이 안 되는 까닭을 크게 보여 주고, 고쳐야 할 칸으로 화면을 옮겨 줘요
   function joinError(text, target) {
+    showQuick(false);
     const err = $('#joinErr');
     err.textContent = text;
     err.classList.remove('shake');
@@ -354,6 +430,7 @@
       // 저장은 됐는데 목록 소식이 늦게 오면 멈춘 것처럼 보여서, 내 자리를 바로 반영해 기다리기 화면으로 넘어가요
       players[uid] = entry;
       myP = entry;
+      rememberMe(entry);
       route();
     } else {
       const why = lastErr && (lastErr.code || lastErr.message) || '';
