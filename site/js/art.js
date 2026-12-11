@@ -2164,6 +2164,19 @@
       qBoxB(-34, -4, 46, 90, -14, 22, P2.c.body, 5) + qFaceWin(P2, qXRect(-34, -10, 18, 58, 84)) }),
     f_combine: P => qTank(P, { w: 44, top: (P2) => qBoxB(-38, 38, 30, 88, -54, 40, P2.c.body, 6) + qFaceWin(P2, qXRect(-38, 14, 36, 64, 84)) +
       `<g transform="${qMx(-38)}"><rect x="-50" y="-56" width="60" height="5" fill="${P2.c.stripe}"/></g>` + qCylZ(-30, 92, -50, 10, 5, P2.c.stripe) + qBoxB(-46, 46, 12, 30, 44, 60, '#5b6070', 3) }),
+    // 지게차: 앞에 기둥(마스트)과 포크, 운전석 위에 지붕 틀, 뒤에 무거운 추
+    t_forklift: P => { const { c } = P; qShadow(P.id, 46, 56);
+      const mast = '#7c8291', fork = '#5b606c';
+      return [-12, 6].map(x => qBox(x, x + 6, 6, 9, 34, 66, fork)).join('') +
+        qBoxB(-16, 16, 9, 29, 40, 64, '#c98a4a', 2) + qBox(-16, 16, 17, 20, 40, 64, '#a86f38') +
+        qBox(-18, 18, 8, 26, 34, 38, fork) +
+        [-18, 12].map(x => qBox(x, x + 6, 6, 96, 30, 36, mast)).join('') + qBox(-18, 18, 90, 96, 30, 36, mast) +
+        qWheel(22, 34, 14, 18, 14) + qWheel(22, 32, 11, -26, 11) +
+        qBoxB(-24, 24, 10, 36, -34, 28, c.body, 5) + qBoxB(-26, 26, 8, 40, -46, -30, c.stripe, 5) +
+        qBox(-14, 14, 36, 42, -12, 14, '#3a3a40') + qHead(P, 0, 52, -2, 9) +
+        [[-22, -28], [18, -28], [-22, 20], [18, 20]].map(([x, z]) => qBox(x, x + 4, 36, 76, z, z + 4, '#3a3a40')).join('') +
+        qBox(-24, 24, 76, 80, -30, 26, '#3a3a40', { topCol: '#4a4a52' }) +
+        qWheel(-34, -22, 14, 18, 14) + qWheel(-32, -22, 11, -26, 11); },
     // 농기계
     f_tractor: P => { const { c } = P; qShadow(P.id, 56, 60);
       const far = qWheel(34, 48, 26, -24, 26) + qWheel(30, 40, 14, 40, 14);

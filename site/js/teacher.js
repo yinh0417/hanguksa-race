@@ -962,12 +962,22 @@
     b.textContent = on ? '해설 끄기' : '해설 켜기';
     b.setAttribute('aria-pressed', String(on));
   }
+  // 이 브라우저에 사람 같은 한국어 목소리가 없으면(웨일·크롬의 윈도우 기본 목소리) 한 번만 알려 드려요
+  let voiceTipShown = false;
+  function voiceTip() {
+    if (voiceTipShown || !window.CASTER || !CASTER.isOn()) return;
+    const v = CASTER.voiceInfo();
+    if (!v.ready || v.natural) return;
+    voiceTipShown = true;
+    toast('해설 목소리가 기계처럼 들리면 이 화면을 Microsoft Edge로 열어 보세요. 사람 같은 목소리로 중계해요.', 7000);
+  }
   if (window.CASTER) {
     showCasterBtn();
     $('#rcCaster').addEventListener('click', () => { SOUND.unlock(); CASTER.toggle(); showCasterBtn(); });
   } else $('#rcCaster').classList.add('hidden');
   function casterTick(now) {
     if (!window.CASTER || !meta || meta.status !== 'racing') return;
+    voiceTip();
     const ap = approvedList();
     if (!ap.length) return;
     const clock = G.raceClock(meta, now);

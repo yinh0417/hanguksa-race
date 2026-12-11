@@ -11,14 +11,19 @@
   try { on = localStorage.getItem(KEY) !== '0'; } catch (e) { /* 저장 공간을 못 쓰면 켬 */ }
   const synth = window.speechSynthesis || null;
   let voice = null;
+  // 사람처럼 들리는 목소리(Edge의 Natural·Online, 크롬의 Google)를 먼저 골라요.
+  // 윈도우 기본 목소리(Heami)는 기계 같아서 맨 나중에. 웨일·크롬에 Natural 목소리가 없으면 Edge로 열면 돼요.
+  let natural = false;
   function pickVoice() {
     if (!synth) return;
     const ko = synth.getVoices().filter(v => /^ko/i.test(v.lang));
-    // 남자 캐스터 목소리를 먼저, 없으면 있는 한국어 목소리
-    const pref = [/InJoon/i, /Hyunsu/i, /Google/i, /SunHi/i, /Heami/i, /Yuna/i];
+    const nat = v => /Natural|Online|Neural|Google/i.test(v.name);
+    // 남자 캐스터 목소리를 먼저
+    const pref = [/InJoon/i, /Hyunsu/i, /Google/i, /SunHi/i, /.*/];
     voice = null;
-    for (const re of pref) { voice = ko.find(v => re.test(v.name)) || null; if (voice) break; }
-    if (!voice) voice = ko[0] || null;
+    for (const re of pref) { voice = ko.find(v => nat(v) && re.test(v.name)) || null; if (voice) break; }
+    if (!voice) voice = ko.find(v => /Yuna/i.test(v.name)) || ko.find(v => !/Heami/i.test(v.name)) || ko[0] || null;
+    natural = !!voice && nat(voice);
   }
   if (synth) { pickVoice(); if (synth.addEventListener) synth.addEventListener('voiceschanged', pickVoice); }
 
@@ -60,6 +65,7 @@
   function say(text, prio) {
     if (!on || !text) return;
     prio = prio || 1;
+    if (S && S.paused && !L.cool.includes(text)) return; // 쉬는 시간에는 쉬는 시간 안내 말고는 말하지 않아요
     const now = Date.now();
     if (speaking) {
       const item = { text, prio, at: now };
@@ -81,14 +87,28 @@
     const len = item.text.length;
     clearTimeout(guard);
     if (!synth || muted()) { guard = setTimeout(done, 1600 + len * 85); return; } // 소리가 꺼져 있으면 자막만
-    const u = new SpeechSynthesisUtterance(spoken(item.text));
-    u.lang = 'ko-KR';
-    if (voice) u.voice = voice;
-    u.rate = 1.12;
-    u.pitch = 1.05;
-    u.onend = u.onerror = done;
+    // 한 번에 길게 읽으면 억양이 밋밋해서, 문장마다 끊어 읽어요.
+    // 외치는 말(!)은 조금 빠르고 높게, 차분한 말은 보통으로. 같은 말 되풀이("들어옵니다! 들어옵니다!")는 두 번째를 더 세게.
+    const parts = spoken(item.text).match(/[^.!?~]+[.!?~]*/g) || [spoken(item.text)];
+    let prev = '';
+    const us = parts.map(s => s.trim()).filter(Boolean).map((s, k, all) => {
+      const u = new SpeechSynthesisUtterance(s);
+      const shout = /!$/.test(s), again = s.replace(/[!?.~]/g, '') === prev;
+      prev = s.replace(/[!?.~]/g, '');
+      u.lang = 'ko-KR';
+      if (voice) u.voice = voice;
+      // 사람 같은 목소리는 원래 억양이 있어서 살짝만, 기계 목소리는 조금 더 살려요
+      const lift = natural ? 1 : 1.6;
+      u.rate = (shout ? 1.12 : 1.04) + (again ? 0.06 : 0) + (k === 0 && all.length > 1 ? 0.03 : 0);
+      u.pitch = 1 + (shout ? 0.06 : 0) * lift + (again ? 0.08 : 0) * lift;
+      return u;
+    });
+    // 끊긴 앞 말의 알림이 늦게 와도 지금 말을 끝내지 않게, 이 말일 때만 끝내요
+    const mine = () => { if (current === item) done(); };
+    us[us.length - 1].onend = mine;
+    us.forEach(u => { u.onerror = mine; });
     if (window.SOUND && SOUND.duck) SOUND.duck(true);
-    try { synth.cancel(); synth.speak(u); } catch (e) { /* 목소리를 못 쓰면 자막만 */ }
+    try { synth.cancel(); us.forEach(u => synth.speak(u)); } catch (e) { /* 목소리를 못 쓰면 자막만 */ }
     guard = setTimeout(done, 3000 + len * 170); // 끝났다는 알림이 안 와도 다음으로
   }
   function stopNow() {
@@ -102,7 +122,7 @@
     clearTimeout(guard);
     if (window.SOUND && SOUND.duck) SOUND.duck(false);
     const now = Date.now();
-    queue = queue.filter(q => fresh(q, now));
+    queue = queue.filter(q => fresh(q, now) && !(S && S.paused));
     const nx = queue.shift();
     if (nx) setTimeout(() => { if (!speaking) speak(nx); }, 250);
     else captionOff(1800);
@@ -180,6 +200,8 @@
     // 쉬는 시간
     if (snap.paused !== S.paused) {
       S.paused = snap.paused;
+      // 쉬는 시간이 시작되면 하던 말과 기다리던 말을 모두 끊고, 쉬는 시간 안내 한 마디만
+      if (snap.paused) { queue = []; stopNow(); }
       sayAt(pick(snap.paused ? L.cool : L.resume), 3, now);
     }
     if (snap.paused) return;
@@ -290,6 +312,8 @@
   window.CASTER = {
     attach, update, end, say,
     isOn: () => on,
+    // 지금 고른 목소리가 사람 같은지(아니면 선생님 화면에 'Edge로 열면 더 자연스러워요' 안내)
+    voiceInfo: () => ({ name: voice ? voice.name : '', natural, ready: !!(synth && synth.getVoices().length) }),
     toggle() {
       on = !on;
       try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* 무시 */ }
