@@ -1,9 +1,5 @@
 {
   "rules": {
-    "gotgan-test": {
-      ".read": "auth != null && (auth.token.email === 'gotgan-staff@jeil-gotgan.test' || auth.token.email === 'yinh0417@gmail.com')",
-      ".write": "auth != null && (auth.token.email === 'gotgan-staff@jeil-gotgan.test' || auth.token.email === 'yinh0417@gmail.com')"
-    },
     "sets": {
       ".read": "auth != null && auth.token.email === 'yinh0417@gmail.com'",
       ".write": "auth != null && auth.token.email === 'yinh0417@gmail.com'"
