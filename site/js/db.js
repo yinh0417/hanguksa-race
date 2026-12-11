@@ -15,7 +15,7 @@
     firebase.initializeApp(fb);
     const fdb = firebase.database();
     const fauth = firebase.auth();
-    let offset = 0;
+    let offset = 0, pendingSignIn = null;
     fdb.ref('.info/serverTimeOffset').on('value', s => { offset = s.val() || 0; });
 
     window.DB = {
@@ -35,9 +35,11 @@
       onConnection(cb) { fdb.ref('.info/connected').on('value', s => cb(!!s.val())); },
       authReady: () => new Promise(res => { const off = fauth.onAuthStateChanged(u => { off(); res(u); }); }),
       user: () => fauth.currentUser,
+      // 미리 시작한 로그인이 끝나기 전에 또 부르면, 새로 만들지 않고 같은 로그인을 기다려요
       signInStudent: () => fauth.currentUser
         ? Promise.resolve(fauth.currentUser)
-        : fauth.signInAnonymously().then(c => c.user),
+        : (pendingSignIn = pendingSignIn || fauth.signInAnonymously().then(c => c.user)
+            .finally(() => { pendingSignIn = null; })),
       refreshAuth: () => fauth.currentUser ? fauth.currentUser.getIdToken(true) : Promise.resolve(),
       // 휴대폰이 잠들었다 깨면 끊긴 연결을 오래 붙잡고 있어서, 새로 이어 붙여요
       reconnect() { fdb.goOffline(); fdb.goOnline(); },

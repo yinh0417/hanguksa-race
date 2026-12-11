@@ -98,7 +98,13 @@
     const params = new URLSearchParams(location.search);
     const fromUrl = (params.get('room') || '').trim();
     const code = fromUrl || readLast();
-    if (!code) { show('#sCode'); $('#codeInput').focus(); return; }
+    if (!code) {
+      show('#sCode');
+      $('#codeInput').focus();
+      // 학생이 코드를 적는 동안 로그인을 미리 해 둬요(처음 로그인은 2초쯤 걸려요)
+      if (DB.mode === 'firebase') DB.authReady().then(u => { if (!u) DB.signInStudent().catch(() => {}); });
+      return;
+    }
     enterRoom(code, !fromUrl);
   }
 
@@ -123,7 +129,11 @@
       }
       const user = await timed(DB.signInStudent(), 12000);
       uid = user.uid;
-      const m = await timed(DB.get(`rooms/${code}/meta`), 12000);
+      // 방 정보와 문제를 한꺼번에 받아요
+      const [m, qs] = await Promise.all([
+        timed(DB.get(`rooms/${code}/meta`), 12000),
+        timed(DB.get(`rooms/${code}/questions`), 12000)
+      ]);
       if (!m) {
         forgetLast();
         show('#sCode');
@@ -133,7 +143,7 @@
       room = code;
       rememberLast(code);
       if (history.replaceState) history.replaceState(null, '', 'play.html?room=' + code);
-      questions = (await timed(DB.get(`rooms/${code}/questions`), 12000)) || [];
+      questions = qs || [];
       if (!listening) {
         listening = true;
         DB.on(`rooms/${code}/meta`, v => { meta = v; metaLoaded = true; route(); });
