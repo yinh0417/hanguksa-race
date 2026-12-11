@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>제일곳간 배포 시험</title>
+<style>
+  :root { --roof:#2f7d4f; --roof-dark:#1f5c39; --wall:#fbf7ef; --ink:#2b2a27; --muted:#6b675f; --ok:#1f7a45; --bad:#b3261e; --wait:#8a6d1d; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif; background:var(--wall); color:var(--ink); line-height:1.6; }
+  header { background:var(--roof); color:#fff; padding:20px 20px 16px; }
+  header h1 { margin:0; font-size:1.35rem; letter-spacing:-0.01em; }
+  header p { margin:4px 0 0; opacity:.85; font-size:.92rem; }
+  main { max-width:640px; margin:0 auto; padding:20px; }
+  label { display:block; font-weight:700; margin-bottom:6px; }
+  input { width:100%; padding:12px; font-size:1rem; border:1px solid #cfc8b8; border-radius:8px; background:#fff; }
+  .row { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  button { padding:12px 18px; font-size:1rem; border:0; border-radius:8px; background:var(--roof); color:#fff; font-weight:700; cursor:pointer; }
+  button.sub { background:#e8e1d2; color:var(--ink); }
+  button:disabled { opacity:.5; cursor:default; }
+  ol { list-style:none; padding:0; margin:24px 0 0; }
+  li { background:#fff; border:1px solid #e6dfcf; border-radius:10px; padding:14px 16px; margin-bottom:10px; }
+  .head { display:flex; justify-content:space-between; gap:12px; font-weight:700; }
+  .badge { font-size:.85rem; padding:2px 10px; border-radius:999px; white-space:nowrap; }
+  .ok { background:#e3f3e8; color:var(--ok); }
+  .bad { background:#fbe4e2; color:var(--bad); }
+  .wait { background:#f6eed6; color:var(--wait); }
+  .detail { margin:6px 0 0; color:var(--muted); font-size:.92rem; word-break:break-all; }
+  #summary { margin-top:18px; padding:16px; border-radius:10px; font-weight:700; display:none; }
+  .note { margin-top:24px; font-size:.9rem; color:var(--muted); }
+  a { color:var(--roof-dark); }
+</style>
+</head>
+<body>
+<header>
+  <h1>제일곳간 배포 시험</h1>
+  <p>학교 PC와 휴대폰에서 각각 한 번씩 눌러 보세요.</p>
+</header>
+<main>
+  <label for="api">서버 주소 (Apps Script 웹앱 주소, /exec 로 끝남)</label>
+  <input id="api" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
+  <div class="row">
+    <button id="run">시험 시작</button>
+    <button id="open" class="sub" type="button">서버 주소 새 창에서 열기</button>
+    <button id="copy" class="sub" type="button" disabled>결과 복사</button>
+  </div>
+
+  <ol>
+    <li id="s1"><div class="head"><span>1. 이 페이지(github.io)가 열림</span><span class="badge ok">통과</span></div>
+      <p class="detail" id="d1"></p></li>
+    <li id="s2"><div class="head"><span>2. 로그인 없이 서버에 닿음</span><span class="badge wait">대기</span></div>
+      <p class="detail"></p></li>
+    <li id="s3"><div class="head"><span>3. 서버가 드라이브에 파일을 쓰고 읽음</span><span class="badge wait">대기</span></div>
+      <p class="detail"></p></li>
+  </ol>
+
+  <div id="summary"></div>
+
+  <p class="note">
+    2번이 안 되면 "서버 주소 새 창에서 열기"를 눌러 보세요.<br>
+    · <code>{"ok":true ...}</code> 같은 글자가 보이면 서버는 정상이고, 페이지끼리 주고받는 부분만 막힌 것입니다.<br>
+    · 구글 로그인 화면이 나오면 학교 계정이 "누구나" 배포를 막고 있는 것입니다.<br>
+    · 접속 차단 안내가 나오면 학교망이 구글 스크립트 주소를 막고 있는 것입니다.
+  </p>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var params = new URLSearchParams(location.search);
+  var saved = params.get('api') || localStorage.getItem('gotgan-test-api') || '';
+  $('api').value = saved;
+
+  var device = /iPhone|iPad/.test(navigator.userAgent) ? '아이폰·아이패드'
+             : /Android/.test(navigator.userAgent) ? '안드로이드'
+             : /Windows/.test(navigator.userAgent) ? '윈도우 PC' : '기타 기기';
+  var browser = /Edg\//.test(navigator.userAgent) ? '엣지'
+              : /Whale/.test(navigator.userAgent) ? '웨일'
+              : /CriOS|Chrome\//.test(navigator.userAgent) ? '크롬'
+              : /Safari\//.test(navigator.userAgent) ? '사파리' : '기타 브라우저';
+  $('d1').textContent = device + ' · ' + browser + ' · ' + new Date().toLocaleString('ko-KR');
+
+  var results = { device: device + ' / ' + browser };
+
+  function set(step, state, text) {
+    var li = $('s' + step);
+    var b = li.querySelector('.badge');
+    b.className = 'badge ' + state;
+    b.textContent = state === 'ok' ? '통과' : state === 'bad' ? '안 됨' : '확인 중';
+    li.querySelector('.detail').textContent = text || '';
+    results['step' + step] = (state === 'ok' ? '통과' : state === 'bad' ? '안 됨' : '확인 중') + (text ? ' - ' + text : '');
+  }
+
+  function withTimeout(promise, ms) {
+    return Promise.race([promise, new Promise(function (_, rej) {
+      setTimeout(function () { rej(new Error('시간 초과(' + ms / 1000 + '초)')); }, ms);
+    })]);
+  }
+
+  function apiUrl() {
+    var u = $('api').value.trim();
+    if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)) {
+      alert('서버 주소는 https://script.google.com/ 으로 시작하고 /exec 로 끝나야 합니다.');
+      return null;
+    }
+    localStorage.setItem('gotgan-test-api', u);
+    return u;
+  }
+
+  $('open').onclick = function () { var u = apiUrl(); if (u) window.open(u, '_blank'); };
+
+  $('run').onclick = async function () {
+    var u = apiUrl(); if (!u) return;
+    $('run').disabled = true;
+    $('summary').style.display = 'none';
+    set(2, 'wait', ''); set(3, 'wait', '');
+    var ok2 = false, ok3 = false;
+
+    try {
+      var r = await withTimeout(fetch(u + '?t=' + Date.now()), 20000);
+      var j = await r.json();
+      ok2 = !!j.ok;
+      set(2, ok2 ? 'ok' : 'bad', j.message || JSON.stringify(j));
+    } catch (e) {
+      set(2, 'bad', '응답을 못 받음(' + e.message + '). 아래 안내대로 서버 주소를 새 창에서 열어 보세요.');
+    }
+
+    if (ok2) {
+      try {
+        var r2 = await withTimeout(fetch(u, {
+          method: 'POST',
+          body: JSON.stringify({ from: results.device, text: '제일곳간 배포 시험' })
+        }), 30000);
+        var j2 = await r2.json();
+        ok3 = !!j2.ok;
+        set(3, ok3 ? 'ok' : 'bad', ok3 ? (j2.fileName + ' 저장, 폴더 안 파일 ' + j2.filesInFolder + '개') : (j2.message || '실패'));
+      } catch (e) {
+        set(3, 'bad', '응답을 못 받음(' + e.message + ')');
+      }
+    } else {
+      set(3, 'bad', '2번이 안 되어 건너뜀');
+    }
+
+    var s = $('summary');
+    s.style.display = 'block';
+    if (ok2 && ok3) {
+      s.className = 'ok'; s.textContent = '모두 통과! 이 기기와 이 망에서는 제일곳간 구조가 그대로 돌아갑니다.';
+    } else {
+      s.className = 'bad'; s.textContent = '막힌 단계가 있습니다. "결과 복사"를 눌러 Claude에게 붙여 주세요.';
+    }
+    results.summary = s.textContent;
+    $('copy').disabled = false;
+    $('run').disabled = false;
+  };
+
+  $('copy').onclick = function () {
+    var text = '[제일곳간 배포 시험]\n기기: ' + results.device +
+      '\n1. github.io: 통과\n2. 서버: ' + (results.step2 || '-') +
+      '\n3. 드라이브: ' + (results.step3 || '-') + '\n결과: ' + (results.summary || '-');
+    navigator.clipboard.writeText(text).then(function () { alert('복사했습니다.'); },
+      function () { prompt('아래 글을 복사하세요', text); });
+  };
+})();
+</script>
+</body>
+</html>
