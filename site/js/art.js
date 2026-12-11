@@ -3366,5 +3366,37 @@
   }
   function hasArt(eraId) { return !!SCENE_ART[eraId]; }
 
-  window.ART = { CARS, GROUPS, carSVG, rearSVG, frontSVG, quarterSVG, sceneSVG, hasArt };
+  // 다듬기: 모든 탈것 그림 위에 한 번에 씌워요(ART.polish를 false로 하면 예전 그림)
+  //  - 진한 외곽선: 큰 화면 배경 위에서도 또렷하게, 스티커처럼
+  //  - 테두리 빛: 왼쪽 위 가장자리에 하얀 빛이 맺혀 입체로
+  //  - 색 살리기: 채도와 대비를 조금 올려 선명하게
+  // 그림자(반투명 타원)는 빼고 몸통에만 먹이려고, 진한 부분만 골라 '모양'으로 써요.
+  let polishUid = 0;
+  const POLISH_FILTER = id => `<filter id="${id}" x="-12%" y="-12%" width="124%" height="128%" color-interpolation-filters="sRGB">
+      <feComponentTransfer in="SourceAlpha" result="m"><feFuncA type="discrete" tableValues="0 0 1"/></feComponentTransfer>
+      <feGaussianBlur in="m" stdDeviation="1.1" result="mb"/>
+      <feComponentTransfer in="mb" result="fat"><feFuncA type="linear" slope="3.2"/></feComponentTransfer>
+      <feFlood flood-color="#1b1d33" flood-opacity=".78"/>
+      <feComposite in2="fat" operator="in" result="line"/>
+      <feOffset in="m" dx="1.4" dy="1.8" result="sh"/>
+      <feComposite in="m" in2="sh" operator="out" result="edge"/>
+      <feGaussianBlur in="edge" stdDeviation=".7" result="edgeB"/>
+      <feFlood flood-color="#ffffff" flood-opacity=".75"/>
+      <feComposite in2="edgeB" operator="in"/>
+      <feComposite in2="m" operator="in" result="rim"/>
+      <feColorMatrix in="SourceGraphic" type="saturate" values="1.18" result="sat"/>
+      <feComponentTransfer in="sat" result="pop"><feFuncR type="linear" slope="1.08" intercept="-.03"/><feFuncG type="linear" slope="1.08" intercept="-.03"/><feFuncB type="linear" slope="1.08" intercept="-.03"/></feComponentTransfer>
+      <feMerge><feMergeNode in="line"/><feMergeNode in="pop"/><feMergeNode in="rim"/></feMerge>
+    </filter>`;
+  function polish(svg) {
+    if (!window.ART.polish) return svg;
+    const open = svg.match(/^<svg[^>]*>/)[0], id = 'pl' + (++polishUid);
+    return `${open}<defs>${POLISH_FILTER(id)}</defs><g filter="url(#${id})">${svg.slice(open.length, svg.lastIndexOf('</svg>'))}</g></svg>`;
+  }
+
+  window.ART = {
+    CARS, GROUPS, sceneSVG, hasArt, polish: true,
+    carSVG: i => polish(carSVG(i)), rearSVG: i => polish(rearSVG(i)),
+    frontSVG: i => polish(frontSVG(i)), quarterSVG: i => polish(quarterSVG(i))
+  };
 })();
