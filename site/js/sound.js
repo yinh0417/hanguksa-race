@@ -9,11 +9,14 @@
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       ctx = new AC();
+      // 아이폰이 무음 모드여도 배경 음악이 들리게(지원하는 iOS만)
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* 무시 */ }
       master = ctx.createGain();
       master.gain.value = muted ? 0 : 0.5;
       master.connect(ctx.destination);
     }
-    if (ctx.state === 'suspended') ctx.resume();
+    // 아이폰은 전화·다른 앱 소리에 끊기면 'interrupted'가 돼요. 돌고 있지 않으면 늘 다시 깨워요
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
     return ctx;
   }
 
@@ -436,7 +439,7 @@
     };
   }
 
-  // K-pop 걸그룹 댄스풍 창작곡 10곡. 대기실에서는 이 빠르기로, 레이스에서는 조금 더 빠르게(마지막 30초는 더더 빠르게) 틀어요.
+  // K-pop 걸그룹 댄스풍 창작곡 10곡. 레이스에서 적힌 것보다 조금 더 빠르게(마지막 30초는 더더 빠르게) 틀어요.
   const SONGS = [
     { name: '네온 스타트',     groove: 'bounce',   prog: ['Am', 'F', 'C', 'G'],     bpm: 124, seed: 101, rhythm: [0, 3, 6, 8, 10, 14], chant: true, kickExtra: 10 },
     { name: '레이저 점프',     groove: 'drive',    prog: ['Fm', 'Db', 'Ab', 'Eb'],  bpm: 128, seed: 113, rhythm: [0, 2, 6, 8, 12], chant: true, kickExtra: 6 },
@@ -477,7 +480,8 @@
   ];
   // 새 곡은 뒤에 붙여서, 선생님이 예전에 꺼 둔 곡 설정(차례 번호)이 그대로 맞아요
   const PLAYLIST = {
-    lobby: SONGS.concat(POP_SONGS),
+    // 대기실과 레이스는 겹치는 곡이 없어요: 대기실은 상큼 팝, 레이스는 빠른 댄스와 EDM
+    lobby: POP_SONGS,
     race: SONGS.map(s => Object.assign({}, s, { bpm: s.bpm + 6, hot: s.bpm + 16 })).concat(EDM_SONGS)
   };
   const TAG = { pop: '상큼 팝', edm: '감성 EDM' };
@@ -486,6 +490,8 @@
   function enabledList(kind) {
     try {
       const v = JSON.parse(localStorage.getItem('hkr-songs-' + kind));
+      // 예전 대기실 목록은 앞 10곡이 댄스곡이었어요. 그때 저장한 설정은 뒤 10곡(상큼 팝) 것만 써요
+      if (kind === 'lobby' && Array.isArray(v) && v.length === 20) v.splice(0, 10);
       if (Array.isArray(v)) return PLAYLIST[kind].map((_, k) => v[k] !== false);
     } catch (e) { /* 무시 */ }
     return PLAYLIST[kind].map(() => true);
@@ -512,6 +518,8 @@
   let songKind = null, songIdx = -1;
   function pump() {
     const sd = 60 / (hot ? song.bpmHot : song.bpm) / 4;
+    // 다른 앱에 다녀와 한참 밀렸으면, 밀린 박자를 한꺼번에 쏟지 않고 지금부터 이어요
+    if (nextTime < ctx.currentTime - 0.3) nextTime = ctx.currentTime + 0.05;
     while (nextTime < ctx.currentTime + 0.12) {
       song.step(step, nextTime, sd);
       nextTime += sd;

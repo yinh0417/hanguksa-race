@@ -78,6 +78,23 @@
     speak({ text, prio, at: now });
   }
   let current = null;
+  // 휴대폰은 화면을 누른 순간에 목소리를 한 번 시작해 줘야, 그 뒤로 시간에 맞춰 하는 말도 나와요.
+  // 목소리가 실제로 시작될 때까지 누를 때마다 불러요(막혀 있던 말이 있으면 그 말부터, 없으면 들리지 않는 한 마디)
+  let voiceOk = false, plainVoice = false, primedAt = 0;
+  function unlock() {
+    if (!synth) return;
+    if (synth.paused) synth.resume();
+    if (!on || voiceOk || muted() || Date.now() - primedAt < 600) return;
+    primedAt = Date.now();
+    if (current) { speak(current); return; }
+    const u = new SpeechSynthesisUtterance('네');
+    u.lang = 'ko-KR';
+    u.volume = 0;
+    u.onstart = () => { voiceOk = true; };
+    primer = u;
+    synth.speak(u);
+  }
+  let primer = null; // 말하는 중에 브라우저가 지워 버리지 않게 붙들어 둬요
   // 기다리는 말의 유효 시간: 보통 6초, 중요한 말은 12초, 꼭 할 말은 20초
   const fresh = (q, now) => now - q.at < (q.prio >= 3 ? 20000 : q.prio >= 2 ? 12000 : 6000);
   function speak(item) {
@@ -96,7 +113,7 @@
       const shout = /!$/.test(s), again = s.replace(/[!?.~]/g, '') === prev;
       prev = s.replace(/[!?.~]/g, '');
       u.lang = 'ko-KR';
-      if (voice) u.voice = voice;
+      if (voice && !plainVoice) u.voice = voice;
       // 사람 같은 목소리는 원래 억양이 있어서 살짝만, 기계 목소리는 조금 더 살려요
       const lift = natural ? 1 : 1.6;
       u.rate = (shout ? 1.12 : 1.04) + (again ? 0.06 : 0) + (k === 0 && all.length > 1 ? 0.03 : 0);
@@ -104,11 +121,20 @@
       return u;
     });
     // 끊긴 앞 말의 알림이 늦게 와도 지금 말을 끝내지 않게, 이 말일 때만 끝내요
-    const mine = () => { if (current === item) done(); };
+    const run = item.run = (item.run || 0) + 1; // 막혀서 다시 시작한 말이면 앞 시도의 알림은 무시해요
+    const mine = () => { if (current === item && item.run === run) done(); };
     us[us.length - 1].onend = mine;
-    us.forEach(u => { u.onerror = mine; });
+    us.forEach(u => {
+      u.onstart = () => { voiceOk = true; };
+      u.onerror = e => {
+        if (e.error === 'not-allowed') voiceOk = false;                              // 막혔으면 다음에 누를 때 다시 풀어요
+        else if (/unavailable|synthesis|network/.test(e.error || '')) plainVoice = true; // 고른 목소리가 안 되면 휴대폰 기본 목소리로
+        mine();
+      };
+    });
+    item.us = us;
     if (window.SOUND && SOUND.duck) SOUND.duck(true);
-    try { synth.cancel(); us.forEach(u => synth.speak(u)); } catch (e) { /* 목소리를 못 쓰면 자막만 */ }
+    try { if (synth.speaking || synth.pending) synth.cancel(); us.forEach(u => synth.speak(u)); } catch (e) { /* 목소리를 못 쓰면 자막만 */ }
     guard = setTimeout(done, 3000 + len * 170); // 끝났다는 알림이 안 와도 다음으로
   }
   function stopNow() {
@@ -310,14 +336,16 @@
   }
 
   window.CASTER = {
-    attach, update, end, say,
+    attach, update, end, say, unlock,
     isOn: () => on,
     // 지금 고른 목소리가 사람 같은지(아니면 선생님 화면에 'Edge로 열면 더 자연스러워요' 안내)
-    voiceInfo: () => ({ name: voice ? voice.name : '', natural, ready: !!(synth && synth.getVoices().length) }),
+    voiceInfo: () => ({ supported: !!synth, name: voice ? voice.name : '', natural, ready: !!(synth && synth.getVoices().length) }),
     toggle() {
       on = !on;
+      primedAt = Date.now(); // 바로 아래에서 말하니, 같은 누름에 또 풀지 않아요
       try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* 무시 */ }
       if (!on) { queue = []; stopNow(); if (cap) cap.classList.remove('show'); }
+      else say('중계 해설을 시작합니다!', 3); // 켜졌는지 바로 들리게
       return on;
     },
     stop() { queue = []; stopNow(); if (cap) cap.classList.remove('show'); }

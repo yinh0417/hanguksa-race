@@ -974,7 +974,7 @@
   // 이 브라우저에 사람 같은 한국어 목소리가 없으면(웨일·크롬의 윈도우 기본 목소리) 한 번만 알려 드려요
   let voiceTipShown = false;
   function voiceTip() {
-    if (voiceTipShown || !window.CASTER || !CASTER.isOn()) return;
+    if (voiceTipShown || !window.CASTER || !CASTER.isOn() || matchMedia('(pointer: coarse)').matches) return; // 휴대폰·태블릿에는 해당 없어요
     const v = CASTER.voiceInfo();
     if (!v.ready || v.natural) return;
     voiceTipShown = true;
@@ -982,7 +982,13 @@
   }
   if (window.CASTER) {
     showCasterBtn();
-    $('#rcCaster').addEventListener('click', () => { SOUND.unlock(); CASTER.toggle(); showCasterBtn(); });
+    $('#rcCaster').addEventListener('click', () => {
+      SOUND.unlock();
+      const on = CASTER.toggle();
+      showCasterBtn();
+      if (on && !CASTER.voiceInfo().supported) toast('이 브라우저에서는 해설 목소리가 나오지 않아요. 크롬이나 Safari로 열어 주세요.', 6000);
+      else if (on && SOUND.isMuted()) toast('소리가 꺼져 있어서 자막만 나와요. 소리 켜기를 눌러 주세요.', 5000);
+    });
   } else $('#rcCaster').classList.add('hidden');
   function casterTick(now) {
     if (!window.CASTER || !meta || meta.status !== 'racing') return;
@@ -1213,9 +1219,21 @@
   }
 
   let lastCountShown = null, lastTickSec = null, finalOn = false, secretOn = false, lastSongName = null, trackToastFor = null;
+  // 지금 화면에 맞는 음악이 나오게 늘 맞춰요: 대기실은 대기실 음악, 레이스는 레이스 음악, 카운트다운·쉬는 시간은 조용히.
+  // 레이스 도중에 화면을 다시 열거나 다른 앱에 다녀와도 여기서 바로잡아요.
+  function syncBgm(now) {
+    if (meta.status === 'lobby') {
+      if (Object.keys(players).length && SOUND.currentKind() !== 'lobby') SOUND.startBgm('lobby');
+    } else if (meta.status === 'racing' && !finishing) {
+      const quiet = now < meta.startAt || G.raceClock(meta, now).paused;
+      if (quiet) { if (SOUND.currentKind()) SOUND.stopBgm(); }
+      else if (SOUND.currentKind() !== 'race') SOUND.startBgm('race');
+    }
+  }
   function tick() {
     if (!meta || !room) return;
     const now = DB.now();
+    syncBgm(now);
     const np = SOUND.nowPlaying();
     if (np && np !== lastSongName) { lastSongName = np; toast('♪ 지금 나오는 곡: ' + np, 2500); renderMusicPop(); }
     if (!np) lastSongName = null;
@@ -1349,6 +1367,8 @@
     $$('#mpBody input[type=checkbox]').forEach(cb => cb.addEventListener('change', () => {
       SOUND.setSongEnabled(cb.dataset.kind, +cb.dataset.k, cb.checked);
       if (!SOUND.playlist(cb.dataset.kind).some(s => s.enabled)) toast('모든 곡을 끄면 전체 곡에서 무작위로 골라요.');
+      else if (!cb.checked && SOUND.playlist(cb.dataset.kind)[+cb.dataset.k].playing) SOUND.nextSong(); // 나오는 곡을 끄면 바로 다음 곡으로
+      renderMusicPop();
     }));
     $$('#mpBody [data-play]').forEach(b => b.addEventListener('click', () => {
       SOUND.unlock();
@@ -1359,12 +1379,14 @@
   function toggleMusicPop() {
     const pop = $('#musicPop');
     pop.classList.toggle('hidden');
+    if (!pop.classList.contains('hidden') && $('#qrWrap').classList.contains('pinned')) $('#qrBtn').click(); // 휴대폰에서는 QR 창에 가려져서, 하나만 열어 둬요
     renderMusicPop();
   }
   $('#lbMusic').addEventListener('click', toggleMusicPop);
   // 재접속 QR: 마우스를 올리면 잠깐 보이고, 클릭하면 계속 띄워 둡니다
   $('#qrBtn').addEventListener('click', () => {
     const pinned = $('#qrWrap').classList.toggle('pinned');
+    if (pinned) $('#musicPop').classList.add('hidden');
     $('#qrBtn').setAttribute('aria-expanded', String(pinned));
     $('#qrPinNote').textContent = pinned ? '다시 클릭하면 닫혀요' : '클릭하면 계속 띄워 둬요';
   });
@@ -1549,8 +1571,10 @@
     if (confirm('끝낼까요? 닉네임과 이번 판 화면은 지워지고, 반 기록(문제별 정답률)은 남아요.')) closeRoom();
   });
 
-  // 새로고침 뒤에는 첫 클릭 때 소리를 켭니다(브라우저 자동 재생 제한)
-  document.addEventListener('pointerdown', () => { SOUND.unlock(); if (meta && meta.status === 'lobby' && Object.keys(players).length) SOUND.startBgm('lobby'); }, { once: true });
+  // 브라우저는 화면을 눌러야 소리를 허락해요. 휴대폰은 손을 뗄 때(touchend)만 인정하고, 다른 앱에 다녀오면 다시 막혀서 누를 때마다 확인해요
+  const wakeSound = () => { SOUND.unlock(); if (window.CASTER) CASTER.unlock(); };
+  ['touchend', 'click', 'keydown'].forEach(t => document.addEventListener(t, wakeSound, { passive: true }));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && room) SOUND.unlock(); });
 
   try {
     const note = sessionStorage.getItem('hkr-note');

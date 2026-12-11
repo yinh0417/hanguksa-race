@@ -582,6 +582,20 @@
 .mp-sec input { width: 18px; height: 18px; accent-color: var(--primary); }
 .mp-foot { margin-top: 12px; justify-content: flex-end; }
 
+/* 휴대폰: 윗줄에 반·시간, 아랫줄에 단추 모두(화면 밖으로 나가지 않게) */
+@media (max-width: 760px) {
+  .race { height: 100dvh; }
+  .race-head { grid-template-columns: auto 1fr; gap: 6px 10px; padding: 6px 10px; }
+  .race-head .timer { justify-self: end; font-size: 2rem; }
+  .race-head .chip-class { white-space: nowrap; }
+  .rh-right { grid-column: 1 / -1; flex-wrap: wrap; justify-content: flex-start; gap: 6px; }
+  .stage-head { flex-wrap: wrap; }
+  .stage-head .row-gap { flex-wrap: wrap; }
+  .caster-cap.caster-cap { max-width: 94%; width: max-content; font-size: 15px; }
+  .qr-pop.qr-pop { position: fixed; left: 12px; right: 12px; top: 130px; width: auto; }
+  .music-pop { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; max-height: 70dvh; }
+}
+
 /* 결과 화면: 시상대가 솟아오르고 폭죽이 터짐 */
 .results-view { height: 100vh; min-height: 0; overflow: hidden; position: relative; }
 .results-view .stage-head { position: relative; z-index: 2; }
