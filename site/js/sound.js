@@ -1,4 +1,4 @@
-/* 큰 화면 소리: 파일 없이 브라우저에서 바로 만드는 효과음과 배경 음악 */
+/* 큰 화면 소리: 브라우저에서 바로 만드는 효과음, 노랫말 있는 노래(mp3)와 예전 배경 음악 */
 (function () {
   let ctx = null, master = null, bgmTimer = null;
   let muted = false;
@@ -478,42 +478,83 @@
     { name: '블루 라이트', type: 'edm', prog: ['F#m', 'D', 'A', 'E'],    bpm: 124, seed: 353, rhythm: [0, 2, 6, 8, 12, 13] },
     { name: '하늘 끝까지', type: 'edm', prog: ['Am', 'G', 'F', 'G'],     bpm: 126, seed: 359, rhythm: [0, 3, 6, 8, 10, 14] }
   ];
-  // 새 곡은 뒤에 붙여서, 선생님이 예전에 꺼 둔 곡 설정(차례 번호)이 그대로 맞아요
+  // 노랫말 있는 새 노래가 앞에 와요. 예전 곡은 목록에 남기되 꺼 둬요(음악 목록에서 다시 켤 수 있어요)
+  const hits = kind => (window.HITS ? window.HITS.LIST : []).filter(d => d.kind === kind);
+  const old = list => list.map(s => Object.assign({ old: hits('lobby').length > 0 }, s));
   const PLAYLIST = {
-    // 대기실과 레이스는 겹치는 곡이 없어요: 대기실은 상큼 팝, 레이스는 빠른 댄스와 EDM
-    lobby: POP_SONGS,
-    race: SONGS.map(s => Object.assign({}, s, { bpm: s.bpm + 6, hot: s.bpm + 16 })).concat(EDM_SONGS)
+    lobby: hits('lobby').concat(old(POP_SONGS)),
+    race: hits('race').concat(old(SONGS.map(s => Object.assign({}, s, { bpm: s.bpm + 6, hot: s.bpm + 16 })).concat(EDM_SONGS)))
   };
   const TAG = { pop: '상큼 팝', edm: '감성 EDM' };
   const makerOf = def => (def.type === 'pop' ? makePop : def.type === 'edm' ? makeEdm : makeSong);
   // 선생님이 켜 둔 곡만 무작위 재생에 넣습니다 (노트북에 기억)
   function enabledList(kind) {
     try {
-      const v = JSON.parse(localStorage.getItem('hkr-songs-' + kind));
-      // 예전 대기실 목록은 앞 10곡이 댄스곡이었어요. 그때 저장한 설정은 뒤 10곡(상큼 팝) 것만 써요
-      if (kind === 'lobby' && Array.isArray(v) && v.length === 20) v.splice(0, 10);
-      if (Array.isArray(v)) return PLAYLIST[kind].map((_, k) => v[k] !== false);
+      const v = JSON.parse(localStorage.getItem('hkr-songs2-' + kind));
+      if (Array.isArray(v) && v.length === PLAYLIST[kind].length) return v.map(x => !!x);
     } catch (e) { /* 무시 */ }
-    return PLAYLIST[kind].map(() => true);
+    return PLAYLIST[kind].map(s => !s.old);
   }
   function setSongEnabled(kind, k, on) {
     const en = enabledList(kind);
     en[k] = !!on;
-    try { localStorage.setItem('hkr-songs-' + kind, JSON.stringify(en)); } catch (e) { /* 무시 */ }
+    try { localStorage.setItem('hkr-songs2-' + kind, JSON.stringify(en)); } catch (e) { /* 무시 */ }
   }
-  function pickSong(kind, force) {
+  function pickIndex(kind, force) {
     const list = PLAYLIST[kind], en = enabledList(kind);
     let last = -1;
-    try { last = +localStorage.getItem('hkr-last-song-' + kind); } catch (e) { /* 무시 */ }
+    try { last = +localStorage.getItem('hkr-last-song2-' + kind); } catch (e) { /* 무시 */ }
     let pool = list.map((_, k) => k).filter(k => en[k]);
     if (!pool.length) pool = list.map((_, k) => k);
     const fresh = pool.filter(k => k !== last);
     const from = fresh.length ? fresh : pool;
     const k = force != null ? force : from[Math.floor(Math.random() * from.length)];
-    try { localStorage.setItem('hkr-last-song-' + kind, String(k)); } catch (e) { /* 무시 */ }
-    songIdx = k;
-    return makerOf(list[k])(list[k]);
+    try { localStorage.setItem('hkr-last-song2-' + kind, String(k)); } catch (e) { /* 무시 */ }
+    return k;
   }
+
+  // ---------- 노랫말 있는 노래(mp3) 틀기 ----------
+  // 파일 끝에 처음 부분이 조금 겹쳐 있어서, LEAD만큼 건너뛴 자리에서 되풀이하면 이음매가 없어요
+  const LEAD = 0.12, HOT_RATE = 1.06;
+  let src = null, ask = 0, base = 0, since = 0, planned = null, level = null, bins = null;
+  function load(def) {
+    const ac = window.AbortController ? new AbortController() : null, stopAt = ac && setTimeout(() => ac.abort(), 15000);
+    return fetch(def.file, ac ? { signal: ac.signal } : {}).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(b => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).finally(() => clearTimeout(stopAt));
+  }
+  // 대기실에 있는 동안 레이스 첫 곡을 미리 받아 둬서, 출발하자마자 나와요
+  function plan(kind) {
+    if (planned && planned.kind === kind) return;
+    const k = pickIndex(kind), def = PLAYLIST[kind][k];
+    planned = { kind, k, buf: def.file ? load(def).catch(() => null) : null };
+  }
+  async function playFile(def, ready) {
+    const my = ask, kind = songKind;
+    let buf = null;
+    try { buf = (ready && await ready) || await load(def); } catch (e) { /* 아래에서 예전 곡으로 */ }
+    if (my !== ask) return;                       // 받는 사이에 다른 곡으로 바뀌었거나 멈췄어요
+    if (!buf) {                                    // 인터넷이 끊겨 못 받으면 파일이 필요 없는 예전 곡을 틀어요
+      const k = PLAYLIST[kind].findIndex(s => !s.file);
+      if (k >= 0) playMade(k);
+      return;
+    }
+    src = ctx.createBufferSource();
+    src.buffer = buf; src.loop = true; src.loopStart = LEAD; src.loopEnd = LEAD + window.HITS.bars * 240 / def.bpm;
+    src.playbackRate.value = hot ? HOT_RATE : 1;
+    if (!level) { level = ctx.createAnalyser(); level.fftSize = 256; bins = new Uint8Array(level.frequencyBinCount); bus.connect(level); }
+    src.connect(bus);
+    base = -0.03; since = ctx.currentTime + 0.03;  // mp3 앞의 짧은 빈틈만큼 노랫말을 늦춰요
+    src.start(since);
+    if (kind === 'lobby') plan('race');
+  }
+  function playMade(k) {
+    const def = PLAYLIST[songKind][k];
+    songIdx = k; song = makerOf(def)(def); step = 0;
+    nextTime = ctx.currentTime + 0.05;
+    bgmTimer = setInterval(pump, 25);
+    if (songKind === 'lobby') plan('race');
+  }
+  const songPos = () => base + Math.max(0, ctx.currentTime - since) * (src ? src.playbackRate.value : 1);
 
   let songKind = null, songIdx = -1;
   function pump() {
@@ -532,23 +573,42 @@
     if (!ensure()) return;
     stopBgm();
     if (!bus) { bus = ctx.createGain(); bus.gain.value = 0.8; bus.connect(master); }
-    song = pickSong(kind, force); songKind = kind; hot = 0; step = 0;
-    nextTime = ctx.currentTime + 0.05;
-    bgmTimer = setInterval(pump, 25);
+    songKind = kind; hot = 0;
+    const ready = force == null && planned && planned.kind === kind && enabledList(kind)[planned.k] ? planned : null;
+    const k = ready ? ready.k : pickIndex(kind, force), def = PLAYLIST[kind][k];
+    if (planned && planned.kind === kind) planned = null;
+    if (!def.file) { playMade(k); return; }
+    songIdx = k; song = { name: def.name }; bgmTimer = -1;   // -1: 파일로 트는 중(박자를 재는 타이머가 없어요)
+    playFile(def, ready && ready.buf);
   }
-  function stopBgm() { clearInterval(bgmTimer); bgmTimer = null; hot = 0; songKind = null; }
+  function stopBgm() {
+    clearInterval(bgmTimer); bgmTimer = null; hot = 0; songKind = null; ask++;
+    if (src) { try { src.stop(); } catch (e) { /* 이미 멈춤 */ } src.disconnect(); src = null; }
+  }
   window.SOUND = {
     play(name) { if (!muted && FX[name]) FX[name](); },
     unlock: ensure,
     startBgm, stopBgm,
-    setIntensity(v) { hot = v ? 1 : 0; },
+    setIntensity(v) {
+      v = v ? 1 : 0;
+      if (v === hot) return;
+      if (src) { base = songPos(); since = ctx.currentTime; src.playbackRate.value = v ? HOT_RATE : 1; }
+      hot = v;
+    },
+    // 대기실 화면이 음악에 맞춰 움직이게: 박 안에서의 위치(0~1)와 지금 부르는 노랫말
+    beat() {
+      if (!src || !ctx || ctx.currentTime < since) return null;
+      const d = PLAYLIST[songKind][songIdx], pos = Math.max(0, songPos()) / (15 / d.bpm), s = Math.floor(pos);
+      return { phase: (pos % 4) / 4, bar: Math.floor(s / 16), lyric: window.HITS.lyric(d, s) };
+    },
+    levels() { if (!src || !level) return null; level.getByteFrequencyData(bins); return bins; },
     // 중계 해설이 말하는 동안 배경 음악을 줄여요
     duck(v) { if (bus && ctx) bus.gain.setTargetAtTime(v ? 0.3 : 0.8, ctx.currentTime, 0.12); },
     nowPlaying: () => (bgmTimer && song ? song.name : null),
     // 선생님 화면의 음악 목록
     playlist: kind => {
       const en = enabledList(kind);
-      return PLAYLIST[kind].map((s, k) => ({ name: s.name, tag: TAG[s.type] || 'K-pop 댄스', bpm: s.bpm, enabled: en[k], playing: !!bgmTimer && songKind === kind && songIdx === k }));
+      return PLAYLIST[kind].map((s, k) => ({ name: s.name, tag: s.tag || (TAG[s.type] || 'K-pop 댄스'), bpm: s.bpm, enabled: en[k], playing: !!bgmTimer && songKind === kind && songIdx === k }));
     },
     setSongEnabled,
     playSong: (kind, k) => startBgm(kind, k),

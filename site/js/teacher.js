@@ -576,6 +576,7 @@
     room = null; meta = null; players = {}; states = {}; questions = [];
     clearInterval(tickTimer); tickTimer = null;
     SOUND.stopBgm();
+    LOBBY.reset();
     if (window.CASTER) CASTER.stop();
   }
   // 지금 열린 방 번호를 적어 둬요: 앱 아이콘·고정 링크로 들어온 학생이 코드 없이 이 방을 찾아요
@@ -700,14 +701,13 @@
     const ap = approvedList();
     $('#lbCount').textContent = ap.length;
     const dup = dupNumbers();
-    $('#lbApproved').innerHTML = ap.length
-      ? ap.map(p => `<div class="roster-item"><div class="mini-car">${A.carSVG(p.car)}</div><span class="roster-nick${Array.from(p.nick).length > 6 ? ' long' : ''}">${p.no ? `<small class="r-no">${p.no}</small>` : ''}${esc(p.nick)}</span>${dupFlag(p.no, dup)}<button class="kick-x" data-kick="${p.uid}" title="${esc(p.nick)} 강퇴" aria-label="${esc(p.nick)} 강퇴">강퇴</button></div>`).join('')
-      : '<p class="roster-empty">아직 아무도 없어요. QR을 찍고 들어와 주세요.</p>';
-    $$('#lbApproved [data-kick]').forEach(b => b.addEventListener('click', () => kick(b.dataset.kick)));
+    LOBBY.render(ap, { esc, dup: no => dupFlag(no, dup) });
     renderPendingList($('#lbPending'));
     const pend = pendingList();
     $('#lbPendCount').textContent = pend.length;
     $('#lbApproveAll').disabled = !pend.length;
+    ['#lbPendBtn', '#lbApproveAll'].forEach(s => $(s).classList.toggle('gold', pend.length > 0)); // 기다리는 친구가 있으면 금빛으로
+    if (!pend.length) showPendBox(false);
     $('#lbStart').disabled = !ap.length;
   }
 
@@ -756,6 +756,10 @@
     if (!confirm(`'${p.nick}'${p.no ? ` (${p.no}번)` : ''} 학생을 이번 게임에서 강퇴할까요? 이 게임에는 다시 들어올 수 없어요.`)) return;
     return DB.update(`rooms/${room}/players/${uid}`, { status: 'kicked' }).then(() => toast(`${p.nick} 학생을 강퇴했어요.`));
   }
+  function showPendBox(on) { $('#lbPendBox').classList.toggle('hidden', !on); $('#lbPendBtn').setAttribute('aria-expanded', String(on)); }
+  $('#lbPendBtn').addEventListener('click', () => showPendBox($('#lbPendBox').classList.contains('hidden')));
+  $('#lbPendClose').addEventListener('click', () => showPendBox(false));
+  $('#lbApproved').addEventListener('click', e => { const b = e.target.closest('[data-kick]'); if (b) kick(b.dataset.kick); });
   $('#lbApproveAll').addEventListener('click', () => {
     const t = DB.now();
     const upd = {};
@@ -770,7 +774,7 @@
     // 출발 직전에 한 번 더: 옛 버전 화면이면 새로 불러온 뒤 출발을 다시 누르게 해요
     const v = await Promise.race([newerVersion(), new Promise(r => setTimeout(() => r(''), 2000))]);
     if (v && reloadFor(v, '새 버전으로 바꿨어요. 출발을 한 번 더 눌러 주세요.')) return;
-    SOUND.stopBgm();
+    // 대기실 노래는 '레이스 중'으로 바뀌는 순간 syncBgm이 멈춰요(여기서 멈추면 잠깐 다른 노래가 켜져요)
     const startAt = DB.now() + 3600;
     const run = C.raceSeconds * 1000, cb = C.coolBreak || {};
     const upd = { status: 'racing', startAt, endAt: startAt + run };

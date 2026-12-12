@@ -6,9 +6,10 @@
 <title>이동규 선생님과 함께하는 한국사 복습 퀴즈 레이스 선생님 화면</title>
 <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Serif+KR:wght@900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/common.css?v=dev">
 <link rel="stylesheet" href="css/teacher.css?v=dev">
+<link rel="stylesheet" href="css/lobby.css?v=dev">
 </head>
 <body class="teacher">
 <div id="demoBanner" class="demo-banner hidden">체험 모드예요. 이 노트북 안의 탭끼리만 연결돼요. <a id="demoPlayLink" href="play.html" target="_blank">학생 화면 새 탭으로 열기</a></div>
@@ -89,32 +90,32 @@
 </main>
 
 <!-- 대기실 -->
-<main id="vLobby" class="view stage lobby-view hidden">
-  <header class="stage-head">
-    <div class="sh-left"><span class="chip-class" id="lbClass"></span><h1 id="lbTitle"></h1></div>
-    <div class="row-gap"><button id="lbMusic" class="btn small">음악 목록</button><button id="lbMute" class="btn small">소리 끄기</button><button id="lbClose" class="btn small">게임 닫기</button></div>
+<main id="vLobby" class="view hall hidden">
+  <div class="hall-bg" aria-hidden="true"></div><div class="hall-glow" aria-hidden="true"></div><canvas id="lbFx" aria-hidden="true"></canvas>
+  <header class="hall-head">
+    <div class="hall-ttl"><span class="chip-class" id="lbClass"></span><h1 id="lbTitle"></h1></div>
+    <div class="hall-tools">
+      <button id="lbPendBtn" class="btn small" aria-expanded="false" aria-controls="lbPendBox">승인 대기 <span id="lbPendCount">0</span></button>
+      <button id="lbApproveAll" class="btn small" disabled>모두 승인</button>
+      <button id="lbMusic" class="btn small">음악 목록</button><button id="lbMute" class="btn small">소리 끄기</button><button id="lbClose" class="btn small">게임 닫기</button>
+    </div>
   </header>
-  <div class="lobby">
-    <div class="join-card">
-      <div id="lbQR" class="qr"></div>
-      <p class="join-hint">휴대폰 카메라로 QR을 찍어요<br>앱이 있으면 아이콘만 눌러요</p>
+  <div class="hall-sign"><p class="hall-name">용사의 전당</p><p class="hall-sub">탈것을 고르고 자리를 채워라 · <b id="lbCount">0</b>명 입장</p></div>
+  <p id="lbLyric" class="hall-lyric" aria-hidden="true"></p>
+  <div id="lbHero" class="hall-hero"></div>
+  <div class="hall-join">
+    <div id="lbQR" class="qr"></div>
+    <div><p class="join-hint">카메라로 QR을 찍거나<br>앱 아이콘을 눌러요</p>
       <p class="join-code">입장 코드 <strong id="lbCode"></strong></p>
-      <p class="join-url" id="lbUrl"></p>
-    </div>
-    <div class="roster">
-      <h2>들어온 친구 <span id="lbCount">0</span>명</h2>
-      <div id="lbApproved" class="roster-grid"></div>
-      <div class="pending-box">
-        <div class="row-between">
-          <h3>승인 기다리는 친구 <span id="lbPendCount">0</span>명</h3>
-          <button id="lbApproveAll" class="btn small primary" disabled>모두 승인</button>
-        </div>
-        <p class="hint">거절하면 닉네임을 다시 입력하게 하고, 강퇴하면 이번 게임에 다시 들어올 수 없어요. 금칙어가 섞인 닉네임은 승인되지 않아요.</p>
-        <ul id="lbPending" class="pending-list"></ul>
-      </div>
-    </div>
+      <p class="join-url" id="lbUrl"></p></div>
   </div>
-  <footer class="stage-foot"><button id="lbStart" class="btn yellow huge" disabled>레이스 시작</button></footer>
+  <div id="lbApproved" class="hall-slots"></div>
+  <div id="lbPendBox" class="pending-box hidden">
+    <div class="row-between"><h3>승인 기다리는 친구</h3><button id="lbPendClose" class="btn small">닫기</button></div>
+    <p class="hint">거절하면 닉네임을 다시 입력하게 하고, 강퇴하면 이번 게임에 다시 들어올 수 없어요. 금칙어가 섞인 닉네임은 승인되지 않아요.</p>
+    <ul id="lbPending" class="pending-list"></ul>
+  </div>
+  <button id="lbStart" class="btn hall-go" disabled>레이스 시작</button>
 </main>
 
 <!-- 레이스 -->
@@ -213,7 +214,9 @@
 <script src="js/art.js?v=dev"></script>
 <script src="js/tracks.js?v=dev"></script>
 <script src="js/race3d.js?v=dev"></script>
+<script src="js/songs.js?v=dev"></script>
 <script src="js/sound.js?v=dev"></script>
+<script src="js/lobby.js?v=dev"></script>
 <script src="js/caster.js?v=dev"></script>
 <script src="js/teacher.js?v=dev"></script>
 </body>
