@@ -6,16 +6,17 @@
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
   let seen = null, heroUid = null, running = false, parts = [], pulse = 0, lastPhase = 1, shownBar = '';
 
-  // 양옆에 두 칸씩. 처음엔 8줄(32자리), 더 들어오면 줄이 늘어요
+  // 양옆에 두 칸씩, 한 반 최대 인원(30명)만큼. 마지막 줄에 둘만 남으면 안쪽 두 칸에 놓아요
   function render(list, opt) {
-    const box = $('#lbApproved'), want = Math.max(32, Math.ceil(list.length / 4) * 4), first = seen === null;
+    const box = $('#lbApproved'), want = Math.max((window.APP_CONFIG || {}).studentsPerClass || 30, list.length), first = seen === null;
     while (box.children.length > want) box.lastChild.remove();
     while (box.children.length < want) {
       const d = document.createElement('div'), i = box.children.length;
-      d.className = 'slot'; d.style.gridColumn = [1, 2, 4, 5][i % 4]; d.style.gridRow = Math.floor(i / 4) + 1;
+      d.className = 'slot'; d.style.gridRow = Math.floor(i / 4) + 1;
       box.append(d);
     }
-    box.style.setProperty('--rows', want / 4);
+    [...box.children].forEach((d, i) => { d.style.gridColumn = want % 4 === 2 && i >= want - 2 ? [2, 4][i - want + 2] : [1, 2, 4, 5][i % 4]; });
+    box.style.setProperty('--rows', Math.ceil(want / 4));
     const fresh = [];
     [...box.children].forEach((d, i) => {
       const p = list[i], key = p ? [p.uid, p.nick, p.no, p.car, opt.dup(p.no) ? 1 : 0].join('|') : '';
