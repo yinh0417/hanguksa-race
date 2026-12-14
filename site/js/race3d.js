@@ -21,6 +21,17 @@
     coast: { grass: ['#ecd59b', '#e4cb8e'], road: ['#5a5f6b', '#616672'], rumble: ['#f5f5f7', '#5a5f6b'], lane: true, sea: true, side: 'palm', sky: ['#6fc0ee', '#dff3fd'],
              k: c => 0.006 * Math.sin(c * Math.PI * 2 / 30) + 0.003 * Math.sin(c * Math.PI * 2 / 11) },
     rally: { grass: ['#e8cf96', '#dfc489'], road: ['#c29660', '#b98d58'], rumble: ['#a77c48', '#96703f'], ruts: 'rgba(90,60,30,.22)', side: 'cactus', sky: ['#f0b46a', '#fbe7c2'],
+             k: c => 0.006 * Math.sin(c * Math.PI * 2 / 40) + 0.004 * Math.sin(c * Math.PI * 2 / 17 + 1) },
+    // 새 배경 5종: fx는 하늘과 땅에 뿌리는 것(stars 별, bubbles 물방울, snow 눈송이, neon 도시 불빛)
+    f1:    { grass: ['#5fae4f', '#55a346'], road: ['#3b3e47', '#41444d'], rumble: ['#e2412e', '#ffffff'], lane: true, side: 'stand', sky: ['#5fb4ee', '#d6eefb'],
+             k: c => 0.012 * Math.pow(Math.sin(c * Math.PI * 2 / 22), 5) + 0.003 * Math.sin(c * Math.PI * 2 / 7) },
+    space: { grass: ['#171c42', '#1d2350'], road: ['#2b2f5a', '#323764'], rumble: ['#9b6bff', '#5ee7ff'], lane: true, side: 'crystal', sky: ['#05061a', '#2a1d5e'], fx: 'stars', dots: 'rgba(255,255,255,.75)',
+             k: c => 0.009 * Math.sin(c * Math.PI * 2 / 24) },
+    sea:   { grass: ['#1b6aa3', '#1f74ae'], road: ['#e3cf95', '#dbc68a'], rumble: ['#ffffff', '#7fd3f7'], side: 'coral', sky: ['#0b3f73', '#3fa3d9'], fx: 'bubbles', dots: 'rgba(200,240,255,.5)',
+             k: c => 0.006 * Math.sin(c * Math.PI * 2 / 30) + 0.003 * Math.sin(c * Math.PI * 2 / 11) },
+    snow:  { grass: ['#eef3f9', '#e1e9f3'], road: ['#666d7a', '#6d7481'], rumble: ['#e2412e', '#ffffff'], lane: true, side: 'snowpine', sky: ['#9fb8d6', '#eef4fb'], fx: 'snow', dots: 'rgba(160,180,205,.45)',
+             k: c => 0.011 * Math.pow(Math.sin(c * Math.PI * 2 / 18), 3) },
+    neon:  { grass: ['#1a1030', '#21143c'], road: ['#2a2440', '#312a4a'], rumble: ['#ff2bd6', '#20e3ff'], lane: true, side: 'tower', sky: ['#0d0620', '#5a1f6e'], fx: 'neon', dots: 'rgba(255,43,214,.35)',
              k: c => 0.006 * Math.sin(c * Math.PI * 2 / 40) + 0.004 * Math.sin(c * Math.PI * 2 / 17 + 1) }
   };
   const FONT = "'Pretendard Variable', Pretendard, 'Malgun Gothic', sans-serif";
@@ -34,7 +45,8 @@
   const BOX = { main: { h: 1, ay: 125 / 170 }, front: { h: 100 / 120, ay: 0.96 }, chase: { h: 100 / 120, ay: 0.96 }, side: { h: 86 / 120, ay: 0.92 } };
   // 길가 물건 모양: [줄기 색, 잎 색, 밝은 잎 색], 경기장은 광고판 색
   const SIDE = { tree: ['#7a5638', '#3e9a4d', '#5bb565'], pine: ['#6d4a30', '#3c7a4a', '#4f8f5c'], palm: ['#8a6440', '#3f9a52', '#5bb565'], cactus: ['#4f9a5a', '#4f9a5a', '#6bb576'],
-    bush: ['#5c8f45', '#4fa457', '#5bb565'], board: ['#0066cc', '#ffd84a', '#ff3b30', '#34c759', '#ffffff'] };
+    bush: ['#5c8f45', '#4fa457', '#5bb565'], stand: ['#7c808b', '#e2412e', '#f5f5f7'], crystal: ['#3b2f6b', '#9b6bff', '#5ee7ff'],
+    coral: ['#2a7b5a', '#ff7a90', '#3fc58a'], snowpine: ['#6d4a30', '#2f6b4a', '#ffffff'], tower: ['#241a3d', '#ff2bd6', '#20e3ff'], board: ['#0066cc', '#ffd84a', '#ff3b30', '#34c759', '#ffffff'] };
 
   function create(host, opt) {
     const carsEl = opt.carsEl;
@@ -191,6 +203,14 @@
         const strip = (u0, u1, col) => { c.fillStyle = col; c.beginPath(); cs.forEach((k, i) => { const p = road(u0, k); (i ? c.lineTo : c.moveTo).call(c, p.x, p.y); }); for (let i = cs.length - 1; i >= 0; i--) { const p = road(u1, cs[i]); c.lineTo(p.x, p.y); } c.closePath(); c.fill(); };
         const band = (size, u0, u1, col) => { c.fillStyle = col; c.beginPath(); for (let k = Math.floor(c0 / size) * size; k <= c1; k += size) { if (((Math.round(k / size) % 2) + 2) % 2 !== 1) continue; quad(road(u0, k), road(u1, k), road(u1, k + size), road(u0, k + size)); } c.fill(); };
         band(4, -HW * 6, HW * 6, T.grass[1]);
+        if (T.dots) {
+          c.fillStyle = T.dots; c.beginPath();
+          for (let k = Math.floor(c0); k <= c1; k++) for (let j = 0; j < 5; j++) {
+            const u = (hash(k * 7 + j) < 0.5 ? -1 : 1) * HW * (1.2 + hash(k * 13 + j) * 6), p = road(u, k + hash(k * 3 + j)), r = Math.max(1, this.S * p.s * (2 + hash(k + j * 5) * 4));
+            c.moveTo(p.x + r, p.y); c.arc(p.x, p.y, r, 0, Math.PI * 2);
+          }
+          c.fill();
+        }
         if (T.sea) strip(HW * 2.2, HW * 9, '#4fb3e0');
         strip(-HW, HW, T.road[0]);
         band(2, -HW, HW, T.road[1]);
@@ -237,7 +257,7 @@
           const right = hash(k + 3) < 0.6, u = (right ? 1 : -1) * HW * (1.35 + hash(k + 5) * 1.4);
           const p = road(u, k + hash(k + 7) * 0.8);
           if (p.x < -80 || p.x > W + 80 || p.y < -80 || p.y > H + 120) continue;
-          addProp(B, right ? T.side : 'bush', p.x, p.y, this.S * p.s * (right ? 48 + h * 30 : 26), h);
+          addProp(B, right || T.fx ? T.side : 'bush', p.x, p.y, this.S * p.s * (right ? 48 + h * 30 : 26), h);
         }
         fillProps(c, B, T.side);
         for (let z = 0; z < 5; z++) {
@@ -479,8 +499,37 @@
       const T = G.theme, g = c.createLinearGradient(0, 0, 0, yH);
       g.addColorStop(0, T.sky[0]); g.addColorStop(1, T.sky[1]);
       c.fillStyle = g; c.fillRect(0, 0, G.W, yH + 1);
+      if (T.fx) { skyFx(c, yH, T.fx); return; }
       c.fillStyle = 'rgba(255,255,255,.7)'; // 구름 몇 점
       [[0.16, 0.5, 1], [0.42, 0.32, 0.8], [0.78, 0.55, 1.2]].forEach(([fx, fy, k]) => { const x = G.W * fx, y = yH * fy, r = G.H * 0.03 * k; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.arc(x + r * 1.1, y + r * 0.2, r * 0.8, 0, Math.PI * 2); c.arc(x - r * 1.1, y + r * 0.25, r * 0.7, 0, Math.PI * 2); c.fill(); });
+    }
+    // 하늘 꾸미기: 우주는 별과 행성, 바닷속은 물방울과 빛줄기, 설원은 눈송이, 네온 도시는 빌딩 불빛
+    function skyFx(c, yH, fx) {
+      const W = G.W, n = fx === 'neon' ? 0 : 70;
+      for (let i = 0; i < n; i++) {
+        const x = hash(i * 3.1) * W, y = hash(i * 7.7) * yH, r = (fx === 'stars' ? 0.6 : 1.5) + hash(i * 1.3) * (fx === 'stars' ? 1.6 : 3);
+        c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2);
+        if (fx === 'bubbles') { c.strokeStyle = 'rgba(210,245,255,.55)'; c.lineWidth = 1.2; c.stroke(); }
+        else { c.fillStyle = fx === 'stars' ? 'rgba(255,255,255,' + (0.4 + hash(i) * 0.6).toFixed(2) + ')' : 'rgba(255,255,255,.85)'; c.fill(); }
+      }
+      if (fx === 'stars') { // 큰 행성과 고리
+        const x = W * 0.8, y = yH * 0.45, r = Math.min(yH * 0.32, W * 0.06), g = c.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.1, x, y, r);
+        g.addColorStop(0, '#ffcf8a'); g.addColorStop(1, '#c2557a');
+        c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = 'rgba(255,220,170,.7)'; c.lineWidth = Math.max(2, r * 0.12); c.beginPath(); c.ellipse(x, y, r * 1.7, r * 0.4, -0.3, 0, Math.PI * 2); c.stroke();
+      }
+      if (fx === 'bubbles') { // 물 위에서 내려오는 빛줄기
+        c.fillStyle = 'rgba(255,255,255,.08)';
+        for (let i = 0; i < 5; i++) { const x = W * (0.1 + i * 0.2); c.beginPath(); c.moveTo(x, 0); c.lineTo(x + W * 0.05, 0); c.lineTo(x + W * 0.12, yH); c.lineTo(x + W * 0.02, yH); c.closePath(); c.fill(); }
+      }
+      if (fx === 'neon') { // 빌딩 숲과 불 켜진 창
+        for (let i = 0; i < 26; i++) {
+          const bw = W / 22, x = i * bw * 0.9 - bw * 0.5, h = yH * (0.25 + hash(i * 5.3) * 0.6);
+          c.fillStyle = i % 2 ? '#1c1135' : '#251843'; c.fillRect(x, yH - h, bw * 0.95, h);
+          c.fillStyle = hash(i) < 0.5 ? 'rgba(255,43,214,.75)' : 'rgba(32,227,255,.75)';
+          for (let y = yH - h + 6; y < yH - 6; y += 10) for (let xx = x + 4; xx < x + bw * 0.9 - 4; xx += 8) if (hash(xx * 0.37 + y * 1.7) < 0.35) c.fillRect(xx, y, 3, 4);
+        }
+      }
     }
     function vignette(c) {
       const { W, H } = G, vg = c.createRadialGradient(W / 2, H * 0.55, Math.min(W, H) * 0.45, W / 2, H * 0.55, Math.max(W, H) * 0.8);
@@ -538,6 +587,32 @@
           B.leaf.rect(x + zz * 0.08, y - zz * 0.5, zz * 0.26, zz * 0.12);
           B.leaf.rect(x + zz * 0.23, y - zz * 0.76, zz * 0.12, zz * 0.36);
           break;
+        case 'stand': // F1 관중석: 회색 계단 위 빨강·흰 관중, 지붕
+          B.trunk.rect(x - zz * 0.7, y - zz * 0.55, zz * 1.4, zz * 0.55);
+          for (let r = 0; r < 3; r++) (r % 2 ? B.leaf2 : B.leaf).rect(x - zz * 0.66, y - zz * (0.5 - r * 0.15), zz * 1.32, zz * 0.08);
+          B.rock.rect(x - zz * 0.75, y - zz * 0.72, zz * 1.5, zz * 0.08);
+          break;
+        case 'crystal': // 우주: 보라·하늘색 수정 기둥
+          B.leaf.moveTo(x, y - zz * 1.2); B.leaf.lineTo(x + zz * 0.18, y); B.leaf.lineTo(x - zz * 0.18, y); B.leaf.closePath();
+          B.leaf2.moveTo(x + zz * 0.28, y - zz * 0.7); B.leaf2.lineTo(x + zz * 0.4, y); B.leaf2.lineTo(x + zz * 0.16, y); B.leaf2.closePath();
+          if (h < 0.2) oval(B.rock, x - zz * 0.4, y - zz * 0.1, zz * 0.25, zz * 0.15);
+          break;
+        case 'coral': // 바닷속: 분홍 산호와 초록 해초
+          oval(B.leaf, x, y - zz * 0.35, zz * 0.16, zz * 0.35); oval(B.leaf, x - zz * 0.22, y - zz * 0.3, zz * 0.12, zz * 0.26, -0.4); oval(B.leaf, x + zz * 0.22, y - zz * 0.3, zz * 0.12, zz * 0.26, 0.4);
+          oval(B.leaf2, x + zz * 0.45, y - zz * 0.55, zz * 0.06, zz * 0.55, 0.1); oval(B.leaf2, x + zz * 0.6, y - zz * 0.4, zz * 0.05, zz * 0.4, -0.15);
+          break;
+        case 'snowpine': // 눈 덮인 소나무
+          B.trunk.rect(x - zz * 0.06, y - zz * 0.25, zz * 0.12, zz * 0.25);
+          B.leaf.moveTo(x, y - zz * 1.3); B.leaf.lineTo(x + zz * 0.4, y - zz * 0.2); B.leaf.lineTo(x - zz * 0.4, y - zz * 0.2); B.leaf.closePath();
+          B.leaf2.moveTo(x, y - zz * 1.3); B.leaf2.lineTo(x + zz * 0.16, y - zz * 0.86); B.leaf2.lineTo(x - zz * 0.16, y - zz * 0.86); B.leaf2.closePath();
+          break;
+        case 'tower': { // 네온 도시: 빌딩과 간판
+          const bh = zz * (0.9 + h * 0.8);
+          B.trunk.rect(x - zz * 0.3, y - bh, zz * 0.6, bh);
+          for (let r = 0; r < 4; r++) B.leaf.rect(x - zz * 0.22, y - bh + zz * (0.12 + r * 0.2), zz * 0.44, zz * 0.05);
+          B.leaf2.rect(x - zz * 0.34, y - bh - zz * 0.14, zz * 0.68, zz * 0.1);
+          break;
+        }
         default: // 낮은 덤불(가까운 쪽)
           oval(B.leaf, x - zz * 0.2, y - zz * 0.22, zz * 0.3, zz * 0.24);
           oval(B.leaf2, x + zz * 0.15, y - zz * 0.26, zz * 0.32, zz * 0.26);

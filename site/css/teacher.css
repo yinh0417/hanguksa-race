@@ -573,7 +573,10 @@
 .music-pop h3 { font-size: 19px; }
 .music-pop .hint { margin: 6px 0; }
 .mp-muted { color: var(--red); }
-.mp-sec h4 { font-size: 14px; color: var(--ink-48); margin: 12px 0 6px; font-weight: 600; }
+.mp-sec h4 { font-size: 14px; color: var(--ink-48); margin: 12px 0 6px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mp-all { margin-left: auto; display: flex; gap: 4px; }
+.mp-all button { font: inherit; font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 980px; border: 1px solid #d2d2d7; background: #fff; color: #1d1d1f; cursor: pointer; }
+.mp-all button:hover { border-color: var(--primary); color: var(--primary); }
 .mp-sec ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .mp-sec li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 11px; }
 .mp-sec li.playing { background: #e8f1fc; }
@@ -825,6 +828,12 @@
 .circuit[data-track="rally"] .bg-shade { background: linear-gradient(to top, rgba(236,190,110,.3), rgba(236,190,110,0) 35%); }
 .circuit[data-track="dirt"] .bg-shade { background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 55%, rgba(70,45,20,.3) 100%); }
 .circuit[data-track="oval"] .bg-layer .scene-svg { filter: blur(5px) brightness(.7) saturate(1.2); }
+/* 새 배경 5종: 단원 장면 위에 배경 색을 덮어요 */
+.circuit[data-track="f1"] .bg-shade { background: linear-gradient(to top, rgba(60,140,60,.35), rgba(60,140,60,0) 35%), rgba(0,0,0,.08); }
+.circuit[data-track="space"] .bg-shade { background: radial-gradient(ellipse at 70% 20%, rgba(155,107,255,.35), rgba(10,8,40,.72) 70%); }
+.circuit[data-track="sea"] .bg-shade { background: linear-gradient(to bottom, rgba(20,90,160,.55), rgba(10,50,110,.7)); }
+.circuit[data-track="snow"] .bg-shade { background: linear-gradient(to bottom, rgba(235,242,250,.55), rgba(210,225,240,.35)); }
+.circuit[data-track="neon"] .bg-shade { background: linear-gradient(to bottom, rgba(40,8,70,.72), rgba(90,20,110,.55)); }
 .circuit:not([data-track="oval"]) #circuitSvg { opacity: .9; }
 /* 장면 이름: 더 크고 예쁜 글씨(고운바탕) */
 .bg-caption { font: 700 clamp(22px, 4.2vh, 46px)/1.2 var(--font-history); letter-spacing: -0.01em; padding: 10px 22px 10px 12px; border-radius: 18px;

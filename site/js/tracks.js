@@ -6,6 +6,8 @@
  *  - dirt   비포장 산길: 지그재그로 내려오는 흙길
  *  - coast  해안 도로: 바닷가를 따라 구불구불
  *  - rally  사막 랠리: 모래 위 자갈길 순환 코스
+ *  - f1 F1 그랑프리 · space 우주 정거장 · sea 바닷속 터널 · snow 눈꽃 설원 · neon 네온 도시
+ *    (모양은 shape에 적힌 코스를 빌려 쓰고, 색과 길가 풍경만 달라요. f1은 모양도 따로 있어요)
  */
 (function () {
   const LIST = [
@@ -13,14 +15,21 @@
     { id: 'snake', name: '꼬불꼬불 시골길' },
     { id: 'dirt', name: '비포장 산길' },
     { id: 'coast', name: '해안 도로' },
-    { id: 'rally', name: '사막 랠리' }
+    { id: 'rally', name: '사막 랠리' },
+    { id: 'f1', name: 'F1 그랑프리' },
+    { id: 'space', name: '우주 정거장', shape: 'snake' },
+    { id: 'sea', name: '바닷속 터널', shape: 'coast' },
+    { id: 'snow', name: '눈꽃 설원', shape: 'dirt' },
+    { id: 'neon', name: '네온 도시', shape: 'rally' }
   ];
+  const shapeOf = type => { const t = LIST.find(x => x.id === type); return t ? t.shape || t.id : 'oval'; };
 
   // 코스 모양: 0~1 좌표의 점들 (closed = 한 바퀴 도는 코스)
   const SHAPES = {
     snake: { closed: false, pts: [[0.03, 0.55], [0.14, 0.18], [0.27, 0.16], [0.38, 0.78], [0.52, 0.84], [0.63, 0.22], [0.77, 0.16], [0.88, 0.74], [0.97, 0.5]] },
     dirt: { closed: false, tw: 0.12, pts: [[0.04, 0.14], [0.5, 0.1], [0.86, 0.14], [0.95, 0.31], [0.84, 0.48], [0.5, 0.5], [0.16, 0.48], [0.05, 0.66], [0.16, 0.85], [0.55, 0.88], [0.96, 0.84]] },
     coast: { closed: false, pts: [[0.03, 0.3], [0.17, 0.58], [0.32, 0.26], [0.48, 0.56], [0.63, 0.22], [0.79, 0.52], [0.97, 0.28]] },
+    f1: { closed: true, pts: [[0.06, 0.62], [0.08, 0.2], [0.3, 0.12], [0.36, 0.42], [0.5, 0.46], [0.56, 0.14], [0.94, 0.16], [0.9, 0.5], [0.7, 0.56], [0.92, 0.86], [0.5, 0.9], [0.3, 0.74], [0.14, 0.9]] },
     rally: { closed: true, pts: [[0.1, 0.55], [0.18, 0.14], [0.42, 0.18], [0.52, 0.48], [0.66, 0.14], [0.9, 0.22], [0.92, 0.76], [0.66, 0.88], [0.48, 0.68], [0.28, 0.9]] }
   };
 
@@ -29,7 +38,12 @@
     snake: { bg: ['#9ed27f', '#94ca75'], road: '#62666f', edge: '#f5f5f7', lanes: true, center: '#ffd84a', deco: ['tree', 'tree', 'bush'] },
     dirt:  { bg: ['#b9905f', '#b28859'], road: '#d2a873', edge: '#9c7147', lanes: false, tracks: true, deco: ['rock', 'rock', 'pine'] },
     coast: { bg: ['#f1dca6', '#ecd59b'], road: '#5f6470', edge: '#f5f5f7', lanes: true, sea: true, deco: ['palm', 'palm', 'bush'] },
-    rally: { bg: ['#ecd39a', '#e5c98c'], road: '#c49a63', edge: '#a77c48', lanes: false, tracks: true, deco: ['cactus', 'rock', 'cactus'] }
+    rally: { bg: ['#ecd39a', '#e5c98c'], road: '#c49a63', edge: '#a77c48', lanes: false, tracks: true, deco: ['cactus', 'rock', 'cactus'] },
+    f1:    { bg: ['#6fb35d', '#64a853'], road: '#3d4049', edge: 'curb', lanes: true },
+    space: { bg: ['#1b2148', '#151a3a'], road: '#2b2f5a', edge: '#9b6bff', lanes: true, center: '#5ee7ff' },
+    sea:   { bg: ['#1d6fa8', '#1a649a'], road: '#e3cf95', edge: '#ffffff', lanes: false },
+    snow:  { bg: ['#eef3f9', '#e3ebf4'], road: '#6b7280', edge: '#ffffff', lanes: true },
+    neon:  { bg: ['#1a1030', '#160d29'], road: '#2a2440', edge: '#ff2bd6', lanes: true, center: '#20e3ff' }
   };
 
   function rng(seed) {
@@ -116,9 +130,10 @@
   // ---------- 코스 만들기 ----------
   // rect: 코스를 그릴 영역(px), W·H: 전체 그림 크기
   function build(type, W, H, rect) {
-    const theme = THEMES[type] || THEMES.oval;
-    const g = { type, name: (LIST.find(t => t.id === type) || LIST[0]).name, theme };
-    if (type === 'oval') {
+    if (!LIST.some(t => t.id === type)) type = 'oval'; // 모르는 코스(예전 화면 등)는 경기장으로
+    const theme = THEMES[type] || THEMES.oval, shape = shapeOf(type);
+    const g = { type, shape, name: (LIST.find(t => t.id === type) || LIST[0]).name, theme };
+    if (shape === 'oval') {
       const m = 38;
       const TW = Math.max(60, Math.min(Math.min(W, H) * 0.2, 220));
       let R = (H - TW - 2 * m) / 2;
@@ -138,7 +153,7 @@
       }
       Object.assign(g, { TW, R, L, cx, cy, path: polyline(pts, true) });
     } else {
-      const sh = SHAPES[type];
+      const sh = SHAPES[shape];
       const TW = Math.max(42, Math.min(rect.h * (sh.tw || 0.17) * 1.15, rect.w * 0.105, 150));
       const pad = TW * 0.75 + 16;
       const iw = rect.w - pad * 2, ih = rect.h - pad * 2;
@@ -223,7 +238,7 @@
       t += `<text x="${lp.x.toFixed(1)}" y="${(lp.y + 6).toFixed(1)}" text-anchor="middle" font-size="17" font-weight="700" fill="#1d1d1f" stroke="#fff" stroke-width="4" paint-order="stroke" font-family="Pretendard Variable, sans-serif">${label}</text>`;
       return t;
     };
-    if (g.closed) s += line(0, '출발 / 결승', g.type === 'oval' ? -TW / 2 - 16 : TW / 2 + 20);
+    if (g.closed) s += line(0, '출발 / 결승', g.shape === 'oval' ? -TW / 2 - 16 : TW / 2 + 20);
     else { s += line(g.sAt(0), '출발', -TW / 2 - 18); s += line(g.sAt(1), '결승', -TW / 2 - 18); }
     return s;
   }

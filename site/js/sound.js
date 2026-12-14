@@ -608,7 +608,7 @@
     // 선생님 화면의 음악 목록
     playlist: kind => {
       const en = enabledList(kind);
-      return PLAYLIST[kind].map((s, k) => ({ name: s.name, tag: s.tag || (TAG[s.type] || 'K-pop 댄스'), bpm: s.bpm, enabled: en[k], playing: !!bgmTimer && songKind === kind && songIdx === k }));
+      return PLAYLIST[kind].map((s, k) => ({ name: s.name, tag: s.tag || (TAG[s.type] || 'K-pop 댄스'), bpm: s.bpm, old: !!s.old, enabled: en[k], playing: !!bgmTimer && songKind === kind && songIdx === k }));
     },
     setSongEnabled,
     playSong: (kind, k) => startBgm(kind, k),

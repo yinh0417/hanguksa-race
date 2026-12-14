@@ -1360,7 +1360,7 @@
     const pop = $('#musicPop');
     if (pop.classList.contains('hidden')) return;
     const now = musicKindNow();
-    const sec = (kind, label) => `<section class="mp-sec"><h4>${label}</h4><ul>${SOUND.playlist(kind).map((s, k) => `
+    const sec = (kind, label) => `<section class="mp-sec"><h4><span>${label}</span><span class="mp-all"><button type="button" data-all="${kind}" data-v="all">전체 선택</button><button type="button" data-all="${kind}" data-v="new">새 노래만</button><button type="button" data-all="${kind}" data-v="none">전체 해제</button></span></h4><ul>${SOUND.playlist(kind).map((s, k) => `
       <li class="${s.playing ? 'playing' : ''}">
         <label><input type="checkbox" data-kind="${kind}" data-k="${k}" ${s.enabled ? 'checked' : ''}><span>${esc(s.name)}</span><small>${s.tag ? esc(s.tag) + ' · ' : ''}${s.bpm} BPM</small></label>
         ${kind === now ? `<button class="btn small" data-play="${k}" ${s.playing ? 'disabled' : ''}>${s.playing ? '나오는 중' : '틀기'}</button>` : ''}
@@ -1372,6 +1372,14 @@
       SOUND.setSongEnabled(cb.dataset.kind, +cb.dataset.k, cb.checked);
       if (!SOUND.playlist(cb.dataset.kind).some(s => s.enabled)) toast('모든 곡을 끄면 전체 곡에서 무작위로 골라요.');
       else if (!cb.checked && SOUND.playlist(cb.dataset.kind)[+cb.dataset.k].playing) SOUND.nextSong(); // 나오는 곡을 끄면 바로 다음 곡으로
+      renderMusicPop();
+    }));
+    // 한꺼번에 고르기: 전체 선택, 새 노래만(예전 곡은 끄기), 전체 해제
+    $$('#mpBody [data-all]').forEach(b => b.addEventListener('click', () => {
+      const kind = b.dataset.all, v = b.dataset.v, list = SOUND.playlist(kind);
+      list.forEach((s, k) => SOUND.setSongEnabled(kind, k, v === 'all' || (v === 'new' && !s.old)));
+      if (v === 'none') toast('하나도 고르지 않으면 전체 곡에서 무작위로 골라요. 들을 곡만 체크해 주세요.');
+      else { const p = list.find(s => s.playing); if (p && v === 'new' && p.old) SOUND.nextSong(); }
       renderMusicPop();
     }));
     $$('#mpBody [data-play]').forEach(b => b.addEventListener('click', () => {
