@@ -603,7 +603,13 @@
     },
     levels() { if (!src || !level) return null; level.getByteFrequencyData(bins); return bins; },
     // 중계 해설이 말하는 동안 배경 음악을 줄여요
-    duck(v) { if (bus && ctx) bus.gain.setTargetAtTime(v ? 0.3 : 0.8, ctx.currentTime, 0.12); },
+    // 해설하는 동안 배경음악을 확 줄여요(0.8 → 0.1). 말이 끝나면 0.7초 기다렸다 천천히 돌아와서, 다음 말이 이어지면 줄어든 채로 있어요
+    duck(v) {
+      if (!bus || !ctx) return;
+      const g = bus.gain, t = ctx.currentTime;
+      g.cancelScheduledValues(t); g.setValueAtTime(g.value, t);
+      if (v) g.setTargetAtTime(0.1, t, 0.08); else g.setTargetAtTime(0.8, t + 0.7, 0.35);
+    },
     nowPlaying: () => (bgmTimer && song ? song.name : null),
     // 선생님 화면의 음악 목록
     playlist: kind => {
