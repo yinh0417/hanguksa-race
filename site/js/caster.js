@@ -1,6 +1,6 @@
 /*
  * 큰 화면 레이스 중계 해설: 스포츠 캐스터처럼 순위·역전·아이템·골인을 목소리로 알려 줘요
- *  - 브라우저에 들어 있는 한국어 목소리(speechSynthesis)를 써요. 인터넷이 없어도 윈도우 기본 목소리로 나와요
+ *  - AI 목소리(ai-voice.js, Supertonic 남자 3)가 준비되면 그걸로, 아니면 브라우저 한국어 목소리(speechSynthesis)로 말해요
  *  - 말하는 동안 배경 음악을 줄이고, 화면 아래에 자막을 띄워요(소리를 꺼도 자막은 나와요)
  *  - 순위 비공개 동안에는 순위·역전·골인을 말하지 않아요(순위가 새지 않게)
  * teacher.js가 tick마다 CASTER.update(지금 상태)를 불러 주면, 앞의 상태와 비교해 일어난 일을 골라 말해요.
@@ -41,8 +41,19 @@
 
   // ---------- 말하기·자막 ----------
   let cap = null, capText = null, capTimer = 0, guard = 0, speaking = false, queue = [], muted = () => false;
+  let warmTimer = 0;
+  function warmAI() {
+    if (warmTimer) return;
+    warmTimer = setInterval(() => {
+      if (!aiOn()) return;
+      clearInterval(warmTimer);
+      [L.ready, L.start, L.final, L.secret, L.secretFinal, L.ten, L.cool, L.resume, L.end, L.endAll, L.thunderS]
+        .forEach(a => a.forEach(t => AIVOICE.make(t).catch(() => {})));
+    }, 3000);
+  }
   function attach(host, opt) {
     if (opt && opt.muted) muted = opt.muted;
+    warmAI();
     if (cap && cap.isConnected) return;
     cap = document.createElement('div');
     cap.className = 'caster-cap';
@@ -97,12 +108,33 @@
   let primer = null; // 말하는 중에 브라우저가 지워 버리지 않게 붙들어 둬요
   // 기다리는 말의 유효 시간: 보통 6초, 중요한 말은 12초, 꼭 할 말은 20초
   const fresh = (q, now) => now - q.at < (q.prio >= 3 ? 20000 : q.prio >= 2 ? 12000 : 6000);
+  const aiOn = () => !!(window.AIVOICE && AIVOICE.ready());
+  // AI 목소리: 문장을 만드는 데 1~2초 걸려서, 소리가 나올 때 자막을 띄워요. 못 만들면 브라우저 목소리로 다시
+  function speakAI(item) {
+    const run = item.run = (item.run || 0) + 1;
+    const mine = () => { if (current === item && item.run === run) done(); };
+    guard = setTimeout(mine, 9000 + item.text.length * 170);
+    AIVOICE.make(item.text).then(buf => {
+      if (current !== item || item.run !== run) return;
+      if (muted()) { caption(item.text); clearTimeout(guard); guard = setTimeout(mine, 1600 + item.text.length * 85); return; }
+      caption(item.text);
+      if (window.SOUND && SOUND.duck) SOUND.duck(true);
+      const sec = AIVOICE.play(buf, mine);
+      clearTimeout(guard);
+      guard = setTimeout(mine, sec * 1000 + 1500);
+    }).catch(() => {
+      if (current !== item || item.run !== run) return;
+      item.noAI = true;
+      speak(item);
+    });
+  }
   function speak(item) {
     current = item;
     speaking = true;
-    caption(item.text);
     const len = item.text.length;
     clearTimeout(guard);
+    if (!item.noAI && !muted() && aiOn()) { speakAI(item); return; }
+    caption(item.text);
     if (!synth || muted()) { guard = setTimeout(done, 1600 + len * 85); return; } // 소리가 꺼져 있으면 자막만
     // 한 번에 길게 읽으면 억양이 밋밋해서, 문장마다 끊어 읽어요.
     // 외치는 말(!)은 조금 빠르고 높게, 차분한 말은 보통으로. 같은 말 되풀이("들어옵니다! 들어옵니다!")는 두 번째를 더 세게.
@@ -140,6 +172,7 @@
   }
   function stopNow() {
     try { if (synth) synth.cancel(); } catch (e) { /* 무시 */ }
+    if (window.AIVOICE) AIVOICE.stop();
     done();
   }
   function done() {
@@ -341,7 +374,8 @@
     attach, update, end, say, unlock,
     isOn: () => on,
     // 지금 고른 목소리가 사람 같은지(아니면 선생님 화면에 'Edge로 열면 더 자연스러워요' 안내)
-    voiceInfo: () => ({ supported: !!synth, name: voice ? voice.name : '', natural, ready: !!(synth && synth.getVoices().length) }),
+    voiceInfo: () => aiOn() ? { supported: true, name: AIVOICE.name, natural: true, ready: true }
+      : ({ supported: !!synth, name: voice ? voice.name : '', natural, ready: !!(synth && synth.getVoices().length) }),
     toggle() {
       on = !on;
       primedAt = Date.now(); // 바로 아래에서 말하니, 같은 누름에 또 풀지 않아요
