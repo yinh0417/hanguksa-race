@@ -7,6 +7,10 @@
 
   let sets = {};
   let pickClass = null, pickSet = null;
+  // 게임 종류: race(레이스) / run(장애물 달리기). 고른 것은 이 노트북에 기억해요
+  let pickMode = 'race';
+  try { if (localStorage.getItem('hkr-mode') === 'run') pickMode = 'run'; } catch (e) { /* 무시 */ }
+  const runMode = () => !!meta && meta.mode === 'run';
   let room = null, meta = null, players = {}, states = {}, questions = [];
   let roomSubs = [];
   let tickTimer = null, finishing = false, lastCount = null, raceBuiltFor = '', lastRankSig = '';
@@ -149,6 +153,15 @@
     $$('.tab').forEach(t => t.addEventListener('click', () => selectTab(t.dataset.tab)));
     renderClassChips($('#classPick'), n => { pickClass = n; renderClassChips($('#classPick'), null, pickClass); updateOpenBtn(); }, pickClass);
     renderClassChips($('#recClassPick'), n => loadRecords(n), null);
+    const showMode = () => $$('#modePick button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === pickMode)));
+    showMode();
+    $('#modePick').addEventListener('click', e => {
+      const b = e.target.closest('button[data-mode]');
+      if (!b) return;
+      pickMode = b.dataset.mode;
+      try { localStorage.setItem('hkr-mode', pickMode); } catch (err) { /* 무시 */ }
+      showMode();
+    });
     DB.on('sets', v => { sets = v || {}; renderSetPick(); renderSetList(); }, denied);
     $('#btnOpenRoom').addEventListener('click', () => {
       SOUND.unlock();
@@ -537,7 +550,7 @@
       }
       if (!code) throw new Error('no code');
       await DB.set('rooms/' + code, {
-        meta: { classNo: pickClass, setId: pickSet, title: set.title, era: set.era, track: TRACKS.pick(), status: 'lobby', createdAt: DB.now() },
+        meta: { classNo: pickClass, setId: pickSet, title: set.title, era: set.era, track: TRACKS.pick(), mode: pickMode, status: 'lobby', createdAt: DB.now() },
         questions: set.questions
       });
       attachRoom(code);
@@ -640,6 +653,8 @@
       if (room) { setLive(null); detachRoom(); localStorage.removeItem('hkr-teacher-room'); show('#vHome'); }
       return;
     }
+    A.heroMode = runMode(); // 달리기 판에서는 탈것 그림 자리에 역사 인물이 나와요
+    if (meta) RUNVIEW.setEra(meta.era); // 장애물은 단원 시대의 무기로
     setLive(meta.status === 'finished' ? null : room);
     if (meta.status === 'lobby') { renderLobby(); if (currentView() !== '#vLobby') show('#vLobby'); }
     else if (meta.status === 'racing') { if (currentView() !== '#vRace') { show('#vRace'); buildRace(); } autoApproveReentry(); }
@@ -800,6 +815,7 @@
     $('#rcCode2').textContent = room;
     updateMuteBtn();
     renderPendingPop();
+    $('#viewSeg').classList.toggle('hidden', runMode()); // 달리기는 화면 하나
     if (key === raceBuiltFor) return;
     const eraChanged = !raceBuiltFor.startsWith(meta.era + '|');
     raceBuiltFor = key;
@@ -949,7 +965,7 @@
   }
   // 중계 감독: 출발은 뒤에서, 그다음엔 메인 카메라와 다른 카메라를 번갈아, 선두가 바뀌면 선두 카메라로
   function directorTick(now) {
-    if (viewMode !== 'live' || !meta || meta.status !== 'racing' || !r3 && !director.aerial) return;
+    if (viewMode !== 'live' || runMode() || !meta || meta.status !== 'racing' || !r3 && !director.aerial) return;
     if (G.raceClock(meta, now).paused) return; // 쿨링 타임에는 쉬어요
     const secret = rankSecret(now);
     if (director.opened !== room && now >= meta.startAt - 3000) { director.opened = room; cutTo('chase'); director.until = meta.startAt + 6000; return; }
@@ -1035,6 +1051,14 @@
     if (!Wd || !Ht) return;
     const n = Math.max(approvedList().length, 1), k = Math.min(n, 2); // 2줄로 달려서 탈것을 크게
     const type = trackType();
+    circ.classList.toggle('is-run', runMode());
+    if (runMode()) {
+      if (r3) leave3d();
+      if (!runv) runv = RUNVIEW.create(circ);
+      geo = { name: '장애물 달리기' };
+      return;
+    }
+    if (runv) { runv.destroy(); runv = null; }
     if (is3d()) {
       geo = TRACKS.build(type, Wd, Ht, { x: 0, y: 0, w: Wd, h: Ht }); // 코스 이름(geo.name)과 준비됐다는 표시로 써요
       geo.k = k;
@@ -1095,6 +1119,7 @@
   }
   function moveCars(now) {
     if (!geo || currentView() !== '#vRace') { carLoop = null; lastFrameAt = 0; return; }
+    if (runv) { runFrame(); carLoop = requestAnimationFrame(moveCars); return; }
     if (is3d() && r3) { moveCars3d(now || performance.now()); carLoop = requestAnimationFrame(moveCars); return; }
     const jump = rankSecret(DB.now()); // 결승선으로 모일 때는 달려가는 모습 없이 바로 옮겨요(가는 동안 앞뒤가 보이지 않게)
     approvedList().forEach((p, i) => {
@@ -1111,6 +1136,15 @@
       el.querySelector('.car-box').style.transform = `rotate(${deg.toFixed(1)}deg)` + (Math.cos(pt.t) < -0.01 ? ' scaleY(-1)' : '');
     });
     carLoop = requestAnimationFrame(moveCars);
+  }
+  // 장애물 달리기(runner.js): 칸·목숨·효과를 넘겨 주면 그려요
+  let runv = null;
+  function runFrame() {
+    const now = DB.now();
+    runv.frame(approvedList().map(p => {
+      const s = states[p.uid] || {};
+      return { uid: p.uid, nick: p.nick, hero: p.car || 0, pos: s.finishedAt ? C.finishCells : Math.min(s.pos || 0, C.finishCells), lives: s.lives, fx: s.fx, frozenUntil: s.frozenUntil, done: !!s.finishedAt };
+    }), { now, secret: rankSecret(now) });
   }
   function startCarLoop() { if (!carLoop) carLoop = requestAnimationFrame(moveCars); }
 

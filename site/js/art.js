@@ -3412,9 +3412,28 @@
     return `${open}<defs>${POLISH_FILTER(id)}</defs><g filter="url(#${id})">${svg.slice(open.length, svg.lastIndexOf('</svg>'))}</g></svg>`;
   }
 
+  // 달리기 모드 인물(img/heroes/<id>.png). 달리기 판에서는 ART.heroMode를 켜서 탈것 그림 자리에 인물이 나와요
+  const HEROES = [
+    { id: 'dangun', name: '단군왕검', era: '고조선', line: '널리 인간을 이롭게!' },
+    { id: 'gwanggaeto', name: '광개토대왕', era: '고구려', line: '영토를 넓혀라!' },
+    { id: 'geunchogo', name: '근초고왕', era: '백제', line: '바다 건너 멀리!' },
+    { id: 'seondeok', name: '선덕여왕', era: '신라', line: '첨성대처럼 높이!' },
+    { id: 'kimyusin', name: '김유신', era: '신라', line: '삼국을 하나로!' },
+    { id: 'daejoyeong', name: '대조영', era: '발해', line: '고구려를 잇는다!' },
+    { id: 'jangbogo', name: '장보고', era: '통일 신라', line: '바다를 누빈다!' },
+    { id: 'ganggamchan', name: '강감찬', era: '고려', line: '귀주에서 크게 이긴다!' },
+    { id: 'sejong', name: '세종대왕', era: '조선', line: '백성을 위한 글자!' },
+    { id: 'yisunsin', name: '이순신', era: '조선', line: '아직 열두 척이 있습니다!' },
+    { id: 'saimdang', name: '신사임당', era: '조선', line: '붓끝에 정성을!' },
+    { id: 'yugwansun', name: '유관순', era: '일제강점기', line: '대한 독립 만세!' },
+    { id: 'anjunggeun', name: '안중근', era: '일제강점기', line: '동양 평화를 위하여!' }
+  ];
+  const hero = i => HEROES[((i % HEROES.length) + HEROES.length) % HEROES.length];
+  const heroSVG = i => `<svg class="car-svg hero" viewBox="0 -14 120 86" aria-hidden="true"><image href="img/heroes/${hero(i).id}.png" x="17" y="-14" width="86" height="86"/></svg>`;
+
   window.ART = {
-    CARS, GROUPS, sceneSVG, hasArt, polish: true,
-    carSVG: i => polish(carSVG(i)), rearSVG: i => polish(rearSVG(i)),
+    CARS, GROUPS, sceneSVG, hasArt, polish: true, HEROES, hero, heroMode: false,
+    carSVG: i => window.ART.heroMode ? heroSVG(i) : polish(carSVG(i)), rearSVG: i => polish(rearSVG(i)),
     frontSVG: i => polish(frontSVG(i)), quarterSVG: i => polish(quarterSVG(i))
   };
 })();

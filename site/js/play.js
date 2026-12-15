@@ -189,7 +189,7 @@
       questions = qs || [];
       if (!listening) {
         listening = true;
-        DB.on(`rooms/${code}/meta`, v => { meta = v; metaLoaded = true; route(); });
+        DB.on(`rooms/${code}/meta`, v => { meta = v; A.heroMode = runMode(); if (v) RUNVIEW.setEra(v.era); metaLoaded = true; route(); });
         DB.on(`rooms/${code}/players`, v => { players = v || {}; myP = players[uid] || null; playersLoaded = true; route(); });
         DB.on(`rooms/${code}/state`, v => { states = v || {}; statesLoaded = true; route(); });
       }
@@ -262,6 +262,10 @@
       $('#nickLabel').textContent = `닉네임 (${C.maxNick}글자까지)`;
       // 탈것이 많아서 종류별 탭을 눌러 한 종류씩 봐요
       const groups = A.GROUPS.filter(g => A.CARS.some(c => c.group === g));
+      if (A.heroMode) { // 장애물 달리기: 시대별 역사 인물을 골라요
+        $('#carLabel').textContent = '내 역사 인물 고르기';
+        $('#carPick').innerHTML = A.HEROES.map((h, i) => `<button type="button" class="car-opt hero-opt" role="radio" aria-checked="false" data-car="${i}" aria-label="${h.era} ${h.name}">${A.carSVG(i)}<small>${h.era}</small><span>${h.name}</span></button>`).join('');
+      } else
       $('#carPick').innerHTML = `<div class="car-tabs" role="tablist">${groups.map((g, k) => `<button type="button" class="car-tab" role="tab" data-g="${k}" aria-selected="${k === 0}">${g}</button>`).join('')}</div>` +
         A.CARS.map((c, i) => `<button type="button" class="car-opt" role="radio" aria-checked="false" data-car="${i}" data-g="${groups.indexOf(c.group)}" aria-label="${c.name}"${groups.indexOf(c.group) ? ' hidden' : ''}>${A.carSVG(i)}<span>${c.name}</span></button>`).join('');
       $$('#carPick .car-tab').forEach(t => t.addEventListener('click', () => {
@@ -299,14 +303,14 @@
     try { m = JSON.parse(localStorage.getItem('hkr-me')); } catch (e) { /* 무시 */ }
     if (!m || noChoice != null || carChoice != null || $('#nickInput').value) return;
     const noBtn = $(`#noPick .no-opt[data-no="${+m.no}"]`);
-    if (!noBtn || !A.CARS[m.car] || G.bannedWordIn(m.nick || '')) return;
+    if (!noBtn || !A.CARS[m.car] || (A.heroMode && !A.HEROES[m.car]) || G.bannedWordIn(m.nick || '')) return;
     $('#nickInput').value = Array.from(String(m.nick || '')).slice(0, C.maxNick).join('');
     noBtn.click();
     viewCar = m.car;
     $('#cvPick').click();
     $('#quickCar').innerHTML = A.carSVG(m.car);
     $('#quickNick').textContent = $('#nickInput').value;
-    $('#quickNo').textContent = `${m.no}번 · ${A.CARS[m.car].name}`;
+    $('#quickNo').textContent = `${m.no}번 · ${carInfo(m.car).name}`;
   }
   function showQuick(on) {
     $('#quickJoin').classList.toggle('hidden', !on);
@@ -323,9 +327,12 @@
 
   // ---------- 탈것 크게 보기 ----------
   let viewCar = null;
+  // 탈것(레이스) 또는 역사 인물(달리기)의 이름과 묶음
+  const carInfo = i => A.heroMode ? { group: A.hero(i).era, name: A.hero(i).name } : A.CARS[i];
+  const runMode = () => !!meta && meta.mode === 'run';
   function openCarView(i) {
     viewCar = i;
-    const c = A.CARS[i];
+    const c = carInfo(i);
     $('#cvGroup').textContent = c.group;
     $('#cvName').textContent = c.name;
     $('#cvCar').innerHTML = A.carSVG(i);
@@ -336,7 +343,7 @@
   function closeCarView() { $('#carView').classList.add('hidden'); viewCar = null; }
   // 같은 종류 안에서 앞뒤로 넘겨 봐요
   function stepCarView(d) {
-    const same = A.CARS.map((c, i) => i).filter(i => A.CARS[i].group === A.CARS[viewCar].group);
+    const same = A.heroMode ? A.HEROES.map((h, i) => i) : A.CARS.map((c, i) => i).filter(i => A.CARS[i].group === A.CARS[viewCar].group);
     openCarView(same[(same.indexOf(viewCar) + d + same.length) % same.length]);
   }
   $('#cvPrev').addEventListener('click', () => stepCarView(-1));
@@ -449,7 +456,7 @@
     const t = {
       pending: ['선생님 승인을 기다리고 있어요', '큰 화면에 내 차가 나타나면 승인된 거예요.'],
       ready: ['승인됐어요!', '큰 화면을 보며 출발 신호를 기다려요.'],
-      count: ['곧 출발해요!', '정답을 맞히면 앞으로 가고, 아이템을 받아요.']
+      count: ['곧 출발해요!', runMode() ? '정답이면 장애물을 뛰어넘고, 틀리면 목숨(♥)이 줄어요.' : '정답을 맞히면 앞으로 가고, 아이템을 받아요.']
     }[kind];
     $('#waitTitle').textContent = t[0];
     $('#waitText').textContent = t[1];
@@ -460,7 +467,7 @@
   // ---------- 레이스 ----------
   function startRace() {
     const saved = states[uid] || {};
-    me = Object.assign({ pos: 0, correct: 0, wrong: 0, timeouts: 0, shield: false, hold: null, finishedAt: null, movedAt: null, frozenUntil: 0, blindUntil: 0 }, saved);
+    me = Object.assign({ pos: 0, correct: 0, wrong: 0, timeouts: 0, shield: false, hold: null, finishedAt: null, movedAt: null, frozenUntil: 0, blindUntil: 0 }, runMode() ? { lives: 3 } : {}, saved);
     const q = {};
     if (saved.q) Object.keys(saved.q).forEach(k => { if (saved.q[k]) q[k] = saved.q[k]; });
     me.q = q;
@@ -680,6 +687,9 @@
       const first = !(me.miss > 0);
       me.streak = first ? (me.streak || 0) + 1 : 0;
       const bonus = first ? G.comboBonus(me.streak) : 0;
+      // 달리기: 5문제 연속 정답마다 목숨 하나 회복(최대 3개)
+      const heal = runMode() && me.streak > 0 && me.streak % 5 === 0 && me.lives < 3;
+      if (heal) me.lives++;
       const r = myRank();
       const step = inFinal(now) ? 2 : 1; // 역전 구간에서는 정답 하나에 2칸
       const went = move(step, now);
@@ -705,7 +715,7 @@
       }
       save();
       btn.classList.add('right');
-      flash('good', windy ? '정답! 🌬️ 선두 맞바람' : bonus ? `정답! 🔥 ${me.streak}연속` : '정답!', sub);
+      flash('good', heal ? `정답! ❤️ 목숨 회복 ${RUNVIEW.hearts(me.lives)}` : windy ? '정답! 🌬️ 선두 맞바람' : bonus ? `정답! 🔥 ${me.streak}연속` : '정답!', sub);
       renderItem();
       phase = 'feedback';
       phaseUntil = now + 900;
@@ -729,6 +739,22 @@
         phase = 'penalty';
         phaseUntil = now + 1200;
         cur.deadline += 1200;
+        updateStatus(true);
+        return;
+      }
+      if (runMode()) {
+        // 달리기: 장애물에 쾅! 목숨 하나가 줄고 잠깐 비틀거려요. 목숨이 다 떨어지면 쓰러졌다가 목숨 1개로 다시 일어나요
+        me.lives = (me.lives == null ? 3 : me.lives) - 1;
+        const down = me.lives <= 0;
+        if (down) me.lives = 1;
+        const wait = (down ? C.runDownSeconds || 8 : C.penaltySeconds) * 1000;
+        cur.deadline += wait;
+        me.frozenUntil = Math.max(me.frozenUntil || 0, now + wait);
+        me.fx = { type: down ? 'down' : 'crash', at: now };
+        save();
+        btn.classList.add('wrong');
+        phase = 'penalty';
+        phaseUntil = now + wait;
         updateStatus(true);
         return;
       }
@@ -1013,6 +1039,12 @@
   const MINI_W = 480, MINI_H = 300;
   let miniGeo = null, miniSig = '';
   function buildMini() {
+    if (runMode() && window.RUNVIEW) { // 달리기: 내 인물이 달리고, 문제마다 앞에 장애물이 나와요
+      $('#mini').setAttribute('aria-label', '내 인물이 달리는 모습');
+      RUNVIEW.mini($('#mini'), () => me && { uid, hero: (myP && myP.car) || 0, pos: me.pos || 0, lives: me.lives, fx: me.fx, frozenUntil: me.frozenUntil, waiting: phase === 'question', now: DB.now() });
+      miniGeo = null;
+      return;
+    }
     if (!window.TRACKS) return;
     miniGeo = TRACKS.build((meta && meta.track) || 'oval', MINI_W, MINI_H, { x: 0, y: 0, w: MINI_W, h: MINI_H });
     miniSig = '';
@@ -1055,6 +1087,10 @@
       kind = 'hit'; icon = it.icon;
       title = `${fx.by || '친구'}의 ${it.name}에 ${fx.type === 'balloon' ? '갇혔어요' : fx.type === 'caltrop' ? '바퀴가 찔렸어요' : '맞았어요'}!`;
       sub = '조금만 기다리면 풀려요';
+    } else if (fx.type === 'crash' || fx.type === 'down') { // 장애물 달리기
+      kind = 'hit'; icon = fx.type === 'down' ? '💫' : '💥';
+      title = fx.type === 'down' ? '목숨을 다 써서 쓰러졌어요!' : `장애물에 쾅! 목숨 ${RUNVIEW.hearts(me.lives)}`;
+      sub = fx.type === 'down' ? '조금 쉬고 목숨 1개로 다시 일어나 달려요' : '같은 문제를 다시 풀어 장애물을 넘어요';
     } else if (now < (me.blindUntil || 0)) {
       kind = 'ink'; icon = C.items.ink.icon; title = `${C.items.ink.name}! 앞이 안 보여요`; sub = '틀렸어요. 끝나면 같은 문제를 다시 풀어요';
     } else {

@@ -4,13 +4,22 @@
  *  - 그래픽 카드로 빠르게 계산할 수 있는 컴퓨터(WebGPU)에서만 써요. 휴대폰·느린 컴퓨터·받기 실패면
  *    지금처럼 브라우저 목소리로 해설해요(caster.js가 AIVOICE.ready()를 보고 골라요)
  *  - localStorage 'hkr-aivoice'를 '0'으로 두면 쓰지 않아요
+ *  - 계산은 일꾼(ai-voice-worker.js)이 따로 해요. 화면에서 계산하면 레이스 그림이 1~3초씩 멈췄어요
  */
-import { loadTextToSpeech, loadVoiceStyle } from './supertonic.js';
 
 const BASE = 'https://huggingface.co/supertone-oss-archive/supertonic-3/resolve/aafc6e32416a594460b32413efc49d7fe4ce6d46';
 const VOICE = 'M3', SPEED = 1.15, STEPS = 6;
 
-let tts = null, style = null, ok = false, ctx = null, src = null, chain = Promise.resolve();
+let worker = null, rate = 44100, ok = false, ctx = null, src = null, chain = Promise.resolve(), seq = 0;
+const waits = new Map();
+// 일꾼에게 일을 맡기고 답을 기다려요
+function ask(msg) {
+  return new Promise((resolve, reject) => {
+    const id = ++seq;
+    waits.set(id, { resolve, reject });
+    worker.postMessage({ ...msg, id });
+  });
+}
 const made = new Map(); // 같은 문장은 다시 만들지 않아요
 
 // 해설 문장을 목소리 모델에 맞게: 늘이는 물결(~)은 쉼표로, 이모지·기호는 빼요
@@ -26,10 +35,10 @@ function make(text) {
   const t = clean(text);
   if (made.has(t)) return made.get(t);
   const p = chain = chain.then(async () => {
-    const { wav } = await tts.call(t, 'ko', style, STEPS, SPEED, 0.15);
+    const { pcm } = await ask({ type: 'make', text: t, steps: STEPS, speed: SPEED });
     const c = audio();
-    const buf = c.createBuffer(1, wav.length, tts.sampleRate);
-    buf.copyToChannel(Float32Array.from(wav), 0);
+    const buf = c.createBuffer(1, pcm.length, rate);
+    buf.copyToChannel(pcm, 0);
     return buf;
   });
   made.set(t, p);
@@ -55,11 +64,17 @@ function stop() {
 async function init() {
   try { if (localStorage.getItem('hkr-aivoice') === '0') return; } catch (e) { /* 무시 */ }
   if (!navigator.gpu || !window.caches || matchMedia('(pointer: coarse)').matches) return; // 휴대폰·태블릿·WebGPU 없음
-  const opt = { executionProviders: ['webgpu'], graphOptimizationLevel: 'all' };
-  ({ textToSpeech: tts } = await loadTextToSpeech(`${BASE}/onnx`, opt));
-  style = await loadVoiceStyle([`${BASE}/voice_styles/${VOICE}.json`]);
-  // 처음 한 문장은 그래픽 카드 준비까지 겹쳐 느려요. 두 번째 문장으로 빠르기를 재서, 너무 느린 컴퓨터면 쓰지 않아요
+  worker = new Worker(new URL('./ai-voice-worker.js' + new URL(import.meta.url).search, import.meta.url) /* 배포 버전(?v=)을 그대로 붙여 옛 일꾼이 남지 않게 */, { type: 'module' });
+  worker.onmessage = ({ data: m }) => {
+    const w = waits.get(m.id); if (!w) return;
+    waits.delete(m.id);
+    if (m.ok) w.resolve(m); else w.reject(new Error(m.err));
+  };
+  worker.onerror = e => { ok = false; waits.forEach(w => w.reject(e)); waits.clear(); };
+  ({ sampleRate: rate } = await ask({ type: 'init', base: BASE, voice: VOICE }));
+  // 처음 몇 문장은 문장 길이마다 그래픽 카드 준비가 새로 붙어 느려요(화면이 바쁠 때는 10초 가까이). 두 문장으로 몸을 풀고 재요
   await make('네.');
+  await make('자, 시작합니다.');
   const t0 = performance.now();
   await make('자, 출발했습니다!');
   const ms = performance.now() - t0;
