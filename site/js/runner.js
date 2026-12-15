@@ -368,7 +368,8 @@
           const q = k < 2 ? k * 0.12 : 0.34 + 0.66 * (rows > 3 ? (k - 2) / (rows - 3) : 0); // 0 꼭짓점 → 1 맨 뒷줄
           const y = hy + (H * 0.86 - hy) * (0.3 + 0.7 * q);
           const h = H * (k < 2 ? 0.25 : 0.1 + 0.07 * q);
-          const x = W / 2 + (j - (m - 1) / 2) * Math.min(roadW(y) * 0.9 / Math.max(m, 1), h * 0.95);
+          // 선두 둘째 줄은 망토·소매가 넓은 그림도 겹치지 않게 길 밖까지 조금 벌려요
+          const x = W / 2 + (j - (m - 1) / 2) * (k === 1 ? h * 1.15 : Math.min(roadW(y) * 0.9 / Math.max(m, 1), h * 0.95));
           slots.push({ r, x, y, h, top3, i });
         });
         // 먼 쪽부터 그려요
