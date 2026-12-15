@@ -331,8 +331,9 @@
   let viewCar = null;
   // 탈것(레이스) 또는 역사 인물(달리기)의 이름과 묶음
   function eraHeroes() {
+    // 모든 인물을 보여 주되 지금 단원 시대 인물을 맨 앞에
     const all = A.HEROES.map((h, i) => i), mine = all.filter(i => meta && A.HEROES[i].e === meta.era);
-    return mine.length ? mine : all;
+    return mine.concat(all.filter(i => !mine.includes(i)));
   }
   const carInfo = i => A.heroMode ? { group: A.hero(i).era, name: A.hero(i).name } : A.CARS[i];
   const runMode = () => !!meta && meta.mode === 'run';
