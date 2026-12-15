@@ -43,7 +43,16 @@
     <p class="quick-nick" id="quickNick"></p>
     <p class="quick-no" id="quickNo"></p>
     <button id="quickGo" class="btn primary wide" type="button">입장하기</button>
+    <button id="quickPick" class="btn" type="button">다른 탈것 고르기</button>
     <button id="quickEdit" class="btn" type="button">이름·번호·탈것 바꾸기</button>
+  </div>
+  <!-- 다시 들어올 때 탈것(인물)만 바꾸는 창: 열면 아래 고르기 목록을 이 안으로 옮겨 와요 -->
+  <div id="carPop" class="car-view hidden" role="dialog" aria-modal="true" aria-labelledby="cpTitle">
+    <div class="cv-card cp-card">
+      <h2 id="cpTitle">다른 탈것 고르기</h2>
+      <div id="cpSlot"></div>
+      <button type="button" class="btn wide" id="cpClose">닫기</button>
+    </div>
   </div>
   <form id="joinForm" class="card">
     <p id="joinNote" class="note hidden"></p>

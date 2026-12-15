@@ -654,7 +654,6 @@
       return;
     }
     A.heroMode = runMode(); // 달리기 판에서는 탈것 그림 자리에 역사 인물이 나와요
-    if (meta) RUNVIEW.setEra(meta.era); // 장애물은 단원 시대의 무기로
     setLive(meta.status === 'finished' ? null : room);
     if (meta.status === 'lobby') { renderLobby(); if (currentView() !== '#vLobby') show('#vLobby'); }
     else if (meta.status === 'racing') { if (currentView() !== '#vRace') { show('#vRace'); buildRace(); } autoApproveReentry(); }
@@ -841,33 +840,36 @@
   // ---------- 배경: 학생들이 문제를 풀 때마다 단원의 주요 장면이 화면 가득 바뀌어요 ----------
   // 너무 자주 바뀌면 어지러워서 한 장면은 적어도 BG_HOLD 동안 보여 줍니다(①→②→…→⑤→① 차례로).
   const BG_HOLD = 5000;
-  let bgIdx = -1, bgAt = 0, bgSolved = 0, bgFront = 0, bgRoom = null;
+  let bgIdx = -1, bgAt = 0, bgSolved = 0, bgFront = 0, bgRoom = null, bgRun = false;
   function solvedCount() {
     return Object.values(states || {}).reduce((n, s) => n + ((s && ((s.correct || 0) + (s.wrong || 0))) || 0), 0);
   }
+  // 장애물 달리기는 단원과 상관없이 시대 여행 장면(RUNVIEW.STAGES의 k번째)을 보여 줘요
   function showBackdrop(k) {
-    const e = G.era(meta.era);
+    const e = G.era(meta.era), run = bgRun && RUNVIEW.STAGES[k];
+    const svg = run ? A.photoSVG(run.img, run.name) : A.sceneSVG(e.id, k);
     const layers = $$('#raceBg .bg-layer');
     bgFront = 1 - bgFront;
     const el = layers[bgFront];
-    el.innerHTML = A.sceneSVG(e.id, k);
+    el.innerHTML = svg;
     el.classList.remove('kb');
     void el.offsetWidth; // 천천히 다가가는 움직임을 처음부터 다시
     el.classList.add('kb');
     layers.forEach((l, i) => l.classList.toggle('on', i === bgFront));
     const scr = $('#bgScreen');
-    scr.innerHTML = A.sceneSVG(e.id, k);
+    scr.innerHTML = svg;
     scr.classList.remove('flip');
     void scr.offsetWidth;
     scr.classList.add('flip');
     const cap = $('#bgCaption');
-    cap.innerHTML = `<b>${'①②③④⑤'[k]}</b>${esc(e.scenes[k])}`;
-    scr.dataset.caption = '①②③④⑤'[k] + ' ' + e.scenes[k]; // 경기장 서킷은 가운데 전광판 위에 장면 이름을
+    cap.innerHTML = run ? `<b class="era">${esc(run.era)}</b>${esc(run.name)}` : `<b>${'①②③④⑤'[k]}</b>${esc(e.scenes[k])}`;
+    scr.dataset.caption = run ? run.era + ' ' + run.name : '①②③④⑤'[k] + ' ' + e.scenes[k]; // 경기장 서킷은 가운데 전광판 위에 장면 이름을
     cap.classList.remove('pop');
     void cap.offsetWidth;
     cap.classList.add('pop');
     bgIdx = k;
     bgAt = DB.now();
+    if (run && RUNVIEW.STAGES[k + 1]) new Image().src = 'img/scenes/' + RUNVIEW.STAGES[k + 1].img + '.jpg'; // 다음 장면을 미리 받아 두어요
   }
   // 경기장 서킷: 코스 안쪽에 대형 전광판을 세우고 장면을 잘리지 않게 크게 보여 줘요
   // (안쪽 모양 = 양 끝이 반원인 직사각형, 그 안에 들어가는 가장 큰 3:2 화면)
@@ -887,8 +889,13 @@
   }
   function updateBackdrop(reset) {
     if (!meta) return;
+    if (runMode()) { // 달리기: 판 시간에 맞춰 시대 여행 장면으로
+      const k = RUNVIEW.stage(meta, DB.now()).i;
+      if (reset || !bgRun || bgRoom !== room || k !== bgIdx) { bgRoom = room; bgRun = true; showBackdrop(k); }
+      return;
+    }
     const n = solvedCount();
-    if (reset || bgIdx < 0 || bgRoom !== room) { bgRoom = room; bgSolved = n; showBackdrop(0); return; }
+    if (reset || bgIdx < 0 || bgRoom !== room || bgRun) { bgRun = false; bgRoom = room; bgSolved = n; showBackdrop(0); return; }
     if (n < bgSolved) bgSolved = n; // 새 판이 시작됨
     if (n > bgSolved && DB.now() - bgAt >= BG_HOLD) { bgSolved = n; showBackdrop((bgIdx + 1) % 5); }
   }
@@ -1144,7 +1151,7 @@
     runv.frame(approvedList().map(p => {
       const s = states[p.uid] || {};
       return { uid: p.uid, nick: p.nick, hero: p.car || 0, pos: s.finishedAt ? C.finishCells : Math.min(s.pos || 0, C.finishCells), lives: s.lives, fx: s.fx, frozenUntil: s.frozenUntil, done: !!s.finishedAt };
-    }), { now, secret: rankSecret(now) });
+    }), { now, secret: rankSecret(now), meta });
   }
   function startCarLoop() { if (!carLoop) carLoop = requestAnimationFrame(moveCars); }
 

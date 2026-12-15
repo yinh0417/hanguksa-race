@@ -1,7 +1,8 @@
 /*
  * 달리기 모드 장면(캔버스): 인물들이 길 끝(북쪽)으로 달려가는 뒷모습, 문제마다 앞에 전투 장애물이 나타나요
  *  - 정답(칸이 늘면): 장애물을 넘거나 비켜요 / 오답(fx 'crash'): 맞거나 걸려 목숨이 줄어요 / 목숨이 다 떨어지면(fx 'down') 쓰러졌다가 다시 일어나요
- *  - 장애물은 단원 시대의 무기예요(ERA_HAZ): 땅 — 녹각(나무 말뚝 울타리)·마름쇠·철조망 / 하늘 — 화살 비·투석기 돌·화포 포탄·신기전·비격진천뢰·총알
+ *  - 시대 여행(STAGES): 한 판 동안 선사 시대부터 일제 강점기 독립운동까지 배경 장면이 차례로 바뀌고, 장애물도 그 시대 무기로 바뀌어요
+ *  - 장애물은 시대의 무기예요(ERA_HAZ): 땅 — 녹각(나무 말뚝 울타리)·마름쇠·철조망 / 하늘 — 화살 비·투석기 돌·화포 포탄·신기전·비격진천뢰·총알
  *  - RUNVIEW.create(host): 선생님 큰 화면(반 전체) / RUNVIEW.mini(host, get): 학생 휴대폰 왼쪽 위(나 혼자)
  *  - 판 규칙(칸·순위·아이템)은 레이스와 같아요. 이 파일은 그리기만 해요
  */
@@ -26,8 +27,31 @@
     e7a: ['wire', 'bullet'], e7b: ['wire', 'bullet'],  // 일제 강점기: 철조망과 총알
     e8: ['wire', 'bullet', 'cannon'], e9: ['wire', 'bullet', 'cannon'] // 현대(6·25 전쟁)
   };
+  ERA_HAZ.pre = ['stone', 'arrows'];                  // 구석기·신석기: 돌팔매·돌화살
+  ERA_HAZ.war3 = ['stakes', 'caltrop', 'arrows', 'stone']; // 삼국 통일 전쟁: 목책·마름쇠·화살·포차 돌
+  ERA_HAZ.later3 = ['caltrop', 'arrows', 'stone'];    // 후삼국
+
+  // ---------- 시대 여행: 한 판(쉬는 시간 빼고) 동안 이 차례로 한 번 지나가요 ----------
+  // 판의 시작·끝 시각(meta)으로만 정해서 선생님 큰 화면과 학생 휴대폰이 따로 주고받지 않아도 같은 시대예요
+  // [그림 파일(img/scenes), 시대 이름, 장면 이름, 무기(ERA_HAZ)]
+  const sc = (id, k) => window.GAME.era(id).scenes[k];
+  const STAGES = [
+    ['e1-1', '선사 시대', sc('e1', 0), 'pre'], ['e1-2', '선사 시대', sc('e1', 1), 'pre'], ['e1-3', '선사 시대', sc('e1', 2), 'e1'],
+    ['e1-4', '고조선', sc('e1', 3), 'e1'], ['e1-5', '여러 나라의 성장', sc('e1', 4), 'e1'],
+    ['e2-1', '삼국 시대', sc('e2', 0), 'e2'], ['e2-2', '삼국 시대', sc('e2', 1), 'e2'], ['e2-3', '삼국 시대', sc('e2', 2), 'e2'],
+    ['war3-1', '삼국 통일 전쟁', '황산벌 전투', 'war3'], ['war3-2', '삼국 통일 전쟁', '매소성 전투(나당 전쟁)', 'war3'],
+    ['e2-4', '남북국 시대', sc('e2', 3), 'e2'], ['e2-5', '남북국 시대', sc('e2', 4), 'e2'],
+    ['later3-1', '후삼국 시대', '후백제·후고구려·신라의 대립', 'later3'], ['later3-2', '후삼국 시대', '일리천 전투와 고려의 통일', 'later3'],
+    ...[['e3', '고려 시대'], ['e4', '조선 전기'], ['e5', '조선 후기'], ['e6', '개항기와 대한제국'], ['e7a', '일제 강점기 독립운동']]
+      .flatMap(([id, name]) => [0, 1, 2, 3, 4].map(k => [id + '-' + (k + 1), name, sc(id, k), id]))
+  ].map(([img, era, name, haz], i) => ({ i, img, era, name, haz }));
+  function stage(meta, now) {
+    let f = 0;
+    if (meta && meta.startAt && meta.endAt) { const ck = window.GAME.raceClock(meta, now); f = ck.total > 0 ? ck.elapsed / ck.total : 0; }
+    return STAGES[Math.max(0, Math.min(STAGES.length - 1, Math.floor(f * STAGES.length)))];
+  }
   let SET = ERA_HAZ.e2;
-  const setEra = id => { SET = ERA_HAZ[id] || ERA_HAZ.e2; };
+  const useStage = (meta, now) => { const s = stage(meta, now); SET = ERA_HAZ[s.haz]; return s; };
   const NAME = { stakes: '녹각', caltrop: '마름쇠', wire: '철조망', arrows: '화살 비', stone: '투석기 돌', cannon: '화포 포탄', fire: '신기전', bomb: '비격진천뢰', bullet: '총알' };
   const hash = s => { let h = 7; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h); };
   const PASS = 850, HIT = 1100;
@@ -309,8 +333,9 @@
   function tracker() {
     const mem = {};
     return (r, now, waiting, down) => {
-      const m = mem[r.uid] || (mem[r.uid] = { pos: r.pos, jumpAt: 0, fxAt: (r.fx && r.fx.at) || 0, crashAt: 0, n: 0, passType: 'stakes', passSide: 1 });
-      const cur = () => SET[(hash(r.uid) + m.n) % SET.length], side = () => ((hash(r.uid) >> 3) + m.n) % 2 ? 1 : -1;
+      const m = mem[r.uid] || (mem[r.uid] = { pos: r.pos, jumpAt: 0, fxAt: (r.fx && r.fx.at) || 0, crashAt: 0, n: 0, passType: 'stakes', passSide: 1, tn: -1, type: '' });
+      // 장애물 하나는 나타날 때 정해 두어요(기다리는 사이 시대가 바뀌어도 눈앞 장애물이 갑자기 바뀌지 않게)
+      const cur = () => { if (m.tn !== m.n) { m.tn = m.n; m.type = SET[(hash(r.uid) + m.n) % SET.length]; } return m.type; }, side = () => ((hash(r.uid) >> 3) + m.n) % 2 ? 1 : -1;
       if (r.pos > m.pos) { m.jumpAt = now; m.passType = cur(); m.passSide = side(); m.n++; } // 넘은 장애물을 기억하고 다음 문제로
       m.pos = r.pos;
       if (r.fx && r.fx.at && r.fx.at !== m.fxAt) {
@@ -351,6 +376,7 @@
       frame(list, opts) {
         const { c, W, H } = fit(cv);
         const now = opts.now, t = (performance.now() - t0) / 1000;
+        useStage(opts.meta, now);
         const hy = H * 0.24;
         const roadW = drawRoad(c, W, H, hy, t, true);
         if (!list.length) return;
@@ -419,10 +445,14 @@
       const t = (performance.now() - t0) / 1000, now = r.now;
       const down = r.fx && r.fx.type === 'down' && now < (r.frozenUntil || 0);
       const stopped = down || now < (r.frozenUntil || 0);
-      const hy = H * 0.34;
+      const hy = H * 0.34, st = useStage(r.meta, now);
       c.fillStyle = '#9fd3f0'; c.fillRect(0, 0, W, hy);
       c.fillStyle = '#7fb069'; c.fillRect(0, hy, W, H);
       drawRoad(c, W, H, hy, stopped ? 0 : t, !stopped);
+      // 지금 지나는 시대 이름(배경 그림은 휴대폰 데이터를 아끼려고 큰 화면에만)
+      c.textAlign = 'right'; c.font = `bold ${Math.round(H * 0.075)}px "Pretendard", "Malgun Gothic", sans-serif`;
+      c.lineWidth = 3; c.strokeStyle = 'rgba(255,255,255,.85)'; c.strokeText(st.era, W - 8, H * 0.12);
+      c.fillStyle = '#16324f'; c.fillText(st.era, W - 8, H * 0.12);
       // 인물은 작게 아래쪽에: 앞에서 기다리는 장애물이 머리 위로 보여요
       const h = H * 0.4, x = W / 2, y = H * 0.97;
       const z = track(r, now, r.waiting, down), mv = motion(z, h);
@@ -441,5 +471,5 @@
     loop();
   }
 
-  window.RUNVIEW = { create, mini, hearts, setEra, draw: { hazard, motion, drawRunner, drawRoad, HAZ, ERA_HAZ, NAME } }; // draw: 장애물 미리보기(run-preview)용
+  window.RUNVIEW = { create, mini, hearts, stage, STAGES, draw: { hazard, motion, drawRunner, drawRoad, HAZ, ERA_HAZ, NAME } }; // draw: 장애물 미리보기(run-preview)용
 })();

@@ -705,6 +705,7 @@
   background: rgba(0,0,0,.55); backdrop-filter: blur(6px); border-radius: 14px; padding: 8px 16px 8px 10px;
 }
 .bg-caption b { display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; border-radius: 50%; background: #ffd60a; color: #1d1d1f; font-size: .8em; }
+.bg-caption b.era { width: auto; height: auto; padding: .15em .6em; border-radius: 9999px; white-space: nowrap; } /* 달리기 시대 여행: 번호 대신 시대 이름 */
 .bg-caption.pop { animation: cap-in .6s ease-out; }
 @keyframes cap-in { from { transform: translateY(16px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {

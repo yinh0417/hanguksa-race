@@ -3374,13 +3374,14 @@
     const e = GAME.era(eraId);
     // 그림 파일(img/scenes/e1-1.jpg 같은)이 있으면 그걸 쓰고, 없으면 아래 SVG 그림
     const photo = `${e.id}-${k + 1}`;
-    if ((window.SCENE_PHOTOS || []).includes(photo)) {
-      return `<svg class="scene-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" role="img" aria-label="${e.scenes[k]}"><image href="img/scenes/${photo}.jpg" width="${W}" height="${H}" preserveAspectRatio="xMidYMax slice"/></svg>`;
-    }
+    if ((window.SCENE_PHOTOS || []).includes(photo)) return photoSVG(photo, e.scenes[k]);
     const fn = SCENE_ART[e.id] && SCENE_ART[e.id][k];
     P = 's' + (++uid) + '_';
     const inner = finish(fn ? fn() : placeholder(e.id, k, e.scenes[k]));
     return `<svg class="scene-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" role="img" aria-label="${e.scenes[k]}">${inner}</svg>`;
+  }
+  function photoSVG(photo, label) {
+    return `<svg class="scene-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" role="img" aria-label="${label}"><image href="img/scenes/${photo}.jpg" width="${W}" height="${H}" preserveAspectRatio="xMidYMax slice"/></svg>`;
   }
   function hasArt(eraId) { return !!SCENE_ART[eraId]; }
 
@@ -3492,7 +3493,7 @@
   const heroSVG = i => `<svg class="car-svg hero" viewBox="0 -14 120 86" aria-hidden="true"><image href="img/heroes/${hero(i).id}.png" x="17" y="-14" width="86" height="86"/></svg>`;
 
   window.ART = {
-    CARS, GROUPS, sceneSVG, hasArt, polish: true, HEROES, HERO_TABS, hero, heroMode: false,
+    CARS, GROUPS, sceneSVG, photoSVG, hasArt, polish: true, HEROES, HERO_TABS, hero, heroMode: false,
     carSVG: i => window.ART.heroMode ? heroSVG(i) : polish(carSVG(i)), rearSVG: i => polish(rearSVG(i)),
     frontSVG: i => polish(frontSVG(i)), quarterSVG: i => polish(quarterSVG(i))
   };

@@ -189,7 +189,7 @@
       questions = qs || [];
       if (!listening) {
         listening = true;
-        DB.on(`rooms/${code}/meta`, v => { meta = v; A.heroMode = runMode(); if (v) RUNVIEW.setEra(v.era); metaLoaded = true; route(); });
+        DB.on(`rooms/${code}/meta`, v => { meta = v; A.heroMode = runMode(); metaLoaded = true; route(); });
         DB.on(`rooms/${code}/players`, v => { players = v || {}; myP = players[uid] || null; playersLoaded = true; route(); });
         DB.on(`rooms/${code}/state`, v => { states = v || {}; statesLoaded = true; route(); });
       }
@@ -291,7 +291,7 @@
     markTakenNumbers();
     if (!$('#sJoin').classList.contains('hidden') && !note) return; // 다른 친구 소식이 올 때마다 화면을 되돌리지 않아요
     fillLastMe();
-    showQuick(!note && noChoice != null && carChoice != null && !!$('#nickInput').value);
+    showQuick(!note && noChoice != null && !!$('#nickInput').value);
     const noteEl = $('#joinNote');
     noteEl.textContent = note || '';
     noteEl.classList.toggle('hidden', !note);
@@ -302,21 +302,50 @@
   }
 
   // ---------- 지난번 이름·번호·탈것 ----------
-  function rememberMe(p) { try { localStorage.setItem('hkr-me', JSON.stringify({ nick: p.nick, no: p.no, car: p.car })); } catch (e) { /* 무시 */ } }
+  // 탈것(레이스)과 역사 인물(달리기)은 따로 기억해요: 한쪽 번호가 다른 쪽에선 엉뚱한 그림이라서요
+  function rememberMe(p) {
+    try {
+      let m = JSON.parse(localStorage.getItem('hkr-me'));
+      if (!m || typeof m !== 'object') m = {};
+      localStorage.setItem('hkr-me', JSON.stringify(Object.assign(m, { nick: p.nick, no: p.no, [A.heroMode ? 'hero' : 'car']: p.car })));
+    } catch (e) { /* 무시 */ }
+  }
   function fillLastMe() {
     let m = null;
     try { m = JSON.parse(localStorage.getItem('hkr-me')); } catch (e) { /* 무시 */ }
     if (!m || noChoice != null || carChoice != null || $('#nickInput').value) return;
     const noBtn = $(`#noPick .no-opt[data-no="${+m.no}"]`);
-    if (!noBtn || !A.CARS[m.car] || (A.heroMode && !A.HEROES[m.car]) || G.bannedWordIn(m.nick || '')) return;
+    if (!noBtn || G.bannedWordIn(m.nick || '')) return;
     $('#nickInput').value = Array.from(String(m.nick || '')).slice(0, C.maxNick).join('');
     noBtn.click();
-    viewCar = m.car;
-    $('#cvPick').click();
-    $('#quickCar').innerHTML = A.carSVG(m.car);
-    $('#quickNick').textContent = $('#nickInput').value;
-    $('#quickNo').textContent = `${m.no}번 · ${carInfo(m.car).name}`;
+    // 지난번 고른 것이 없으면(처음 하는 모드) 이름·번호만 채우고 탈것은 창에서 골라요
+    const car = A.heroMode ? m.hero : m.car;
+    if (Number.isInteger(car) && (A.heroMode ? A.HEROES[car] : A.CARS[car])) { viewCar = car; $('#cvPick').click(); }
+    setQuick();
   }
+  function setQuick() {
+    const has = carChoice != null, what = A.heroMode ? '인물' : '탈것';
+    $('#quickCar').innerHTML = has ? A.carSVG(carChoice) : '';
+    $('#quickNick').textContent = $('#nickInput').value;
+    $('#quickNo').textContent = `${noChoice}번` + (has ? ` · ${carInfo(carChoice).name}` : '');
+    $('#quickPick').textContent = has ? `다른 ${what} 고르기` : `${what} 고르기`;
+    $('#cpTitle').textContent = $('#quickPick').textContent;
+  }
+  // 고르기 목록(#carPick)을 창 안으로 옮겼다가 닫으면 제자리로 돌려놓아요
+  function openCarPop() {
+    $('#cpSlot').append($('#carPick'));
+    $('#carPop').classList.remove('hidden');
+    const on = $('#carPick .car-opt[aria-checked="true"]');
+    if (on) on.scrollIntoView({ block: 'nearest' });
+  }
+  function closeCarPop() {
+    if ($('#carPop').classList.contains('hidden')) return;
+    $('#carLabel').after($('#carPick'));
+    $('#carPop').classList.add('hidden');
+  }
+  $('#quickPick').addEventListener('click', openCarPop);
+  $('#cpClose').addEventListener('click', closeCarPop);
+  $('#carPop').addEventListener('click', e => { if (e.target === $('#carPop')) closeCarPop(); });
   function showQuick(on) {
     $('#quickJoin').classList.toggle('hidden', !on);
     $('#joinForm').classList.toggle('hidden', on);
@@ -326,6 +355,7 @@
   }
   $('#quickEdit').addEventListener('click', () => showQuick(false));
   $('#quickGo').addEventListener('click', () => {
+    if (carChoice == null) { openCarPop(); return; }
     $('#quickGo').disabled = true;
     $('#quickGo').textContent = '들어가는 중…';
     $('#joinForm').dispatchEvent(new Event('submit', { cancelable: true }));
@@ -368,10 +398,11 @@
     const pick = $(`#carPick .car-opt[data-car="${carChoice}"]`);
     if (pick && pick.hidden) $(`#carPick .car-tab[data-g="${pick.dataset.g}"]`).click();
     closeCarView();
+    if (!$('#carPop').classList.contains('hidden')) { closeCarPop(); setQuick(); }
   });
   $('#carView').addEventListener('click', e => { if (e.target === $('#carView')) closeCarView(); });
   document.addEventListener('keydown', e => {
-    if (viewCar == null) return;
+    if (viewCar == null) { if (e.key === 'Escape') closeCarPop(); return; }
     if (e.key === 'Escape') closeCarView();
     if (e.key === 'ArrowLeft') stepCarView(-1);
     if (e.key === 'ArrowRight') stepCarView(1);
@@ -1053,7 +1084,7 @@
   function buildMini() {
     if (runMode() && window.RUNVIEW) { // 달리기: 내 인물이 달리고, 문제마다 앞에 장애물이 나와요
       $('#mini').setAttribute('aria-label', '내 인물이 달리는 모습');
-      RUNVIEW.mini($('#mini'), () => me && { uid, hero: (myP && myP.car) || 0, pos: me.pos || 0, lives: me.lives, fx: me.fx, frozenUntil: me.frozenUntil, waiting: phase === 'question', now: DB.now() });
+      RUNVIEW.mini($('#mini'), () => me && { uid, hero: (myP && myP.car) || 0, pos: me.pos || 0, lives: me.lives, fx: me.fx, frozenUntil: me.frozenUntil, waiting: phase === 'question', now: DB.now(), meta });
       miniGeo = null;
       return;
     }
