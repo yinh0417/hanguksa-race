@@ -262,12 +262,16 @@
       $('#nickLabel').textContent = `닉네임 (${C.maxNick}글자까지)`;
       // 탈것이 많아서 종류별 탭을 눌러 한 종류씩 봐요
       const groups = A.GROUPS.filter(g => A.CARS.some(c => c.group === g));
-      if (A.heroMode) { // 장애물 달리기: 시대별 역사 인물을 골라요
+      const tabs = (names, cur) => `<div class="car-tabs" role="tablist">${names.map((g, k) => `<button type="button" class="car-tab" role="tab" data-g="${k}" aria-selected="${k === cur}">${g}</button>`).join('')}</div>`;
+      if (A.heroMode) { // 장애물 달리기: 역사 인물을 시대 탭으로 나눠 골라요. 처음엔 지금 단원 시대 탭
         $('#carLabel').textContent = '내 역사 인물 고르기';
-        // 지금 단원 시대 인물만 보여요(학생 휴대폰이 받을 그림을 줄여요). 그 시대 인물이 없으면 모두
-        $('#carPick').innerHTML = eraHeroes().map(i => [A.HEROES[i], i]).map(([h, i]) => `<button type="button" class="car-opt hero-opt" role="radio" aria-checked="false" data-car="${i}" aria-label="${h.era} ${h.name}">${A.carSVG(i)}<small>${h.era}</small><span>${h.name}</span></button>`).join('');
+        const eras = A.HERO_TABS, cur = Math.max(0, eras.findIndex(t => meta && (t.id === meta.era || t.also === meta.era)));
+        $('#carPick').innerHTML = tabs(eras.map(e => e.name), cur) + eraHeroes().map(i => {
+          const h = A.HEROES[i], g = eras.findIndex(e => e.id === h.e);
+          return `<button type="button" class="car-opt hero-opt" role="radio" aria-checked="false" data-car="${i}" data-g="${g}" aria-label="${h.era} ${h.name}"${g !== cur ? ' hidden' : ''}>${A.carSVG(i)}<small>${h.era}</small><span>${h.name}</span></button>`;
+        }).join('');
       } else
-      $('#carPick').innerHTML = `<div class="car-tabs" role="tablist">${groups.map((g, k) => `<button type="button" class="car-tab" role="tab" data-g="${k}" aria-selected="${k === 0}">${g}</button>`).join('')}</div>` +
+      $('#carPick').innerHTML = tabs(groups, 0) +
         A.CARS.map((c, i) => `<button type="button" class="car-opt" role="radio" aria-checked="false" data-car="${i}" data-g="${groups.indexOf(c.group)}" aria-label="${c.name}"${groups.indexOf(c.group) ? ' hidden' : ''}>${A.carSVG(i)}<span>${c.name}</span></button>`).join('');
       $$('#carPick .car-tab').forEach(t => t.addEventListener('click', () => {
         $$('#carPick .car-tab').forEach(x => x.setAttribute('aria-selected', String(x === t)));
@@ -331,9 +335,10 @@
   let viewCar = null;
   // 탈것(레이스) 또는 역사 인물(달리기)의 이름과 묶음
   function eraHeroes() {
-    // 모든 인물을 보여 주되 지금 단원 시대 인물을 맨 앞에
-    const all = A.HEROES.map((h, i) => i), mine = all.filter(i => meta && A.HEROES[i].e === meta.era);
-    return mine.concat(all.filter(i => !mine.includes(i)));
+    const KINGDOMS = ['고구려', '백제', '신라', '통일 신라', '발해'];
+    // 탭 차례로, 탭 안에서는 나라(고구려·백제·신라·통일 신라·발해) 차례, 그다음 태어난 해 차례. e가 없는 인물은 빠져요
+    const at = i => A.HERO_TABS.findIndex(t => t.id === A.HEROES[i].e), land = i => KINGDOMS.indexOf(A.HEROES[i].era);
+    return A.HEROES.map((h, i) => i).filter(i => at(i) >= 0).sort((a, b) => at(a) - at(b) || land(a) - land(b) || A.HEROES[a].b - A.HEROES[b].b);
   }
   const carInfo = i => A.heroMode ? { group: A.hero(i).era, name: A.hero(i).name } : A.CARS[i];
   const runMode = () => !!meta && meta.mode === 'run';
@@ -350,7 +355,7 @@
   function closeCarView() { $('#carView').classList.add('hidden'); viewCar = null; }
   // 같은 종류 안에서 앞뒤로 넘겨 봐요
   function stepCarView(d) {
-    const same = A.heroMode ? eraHeroes() : A.CARS.map((c, i) => i).filter(i => A.CARS[i].group === A.CARS[viewCar].group);
+    const same = A.heroMode ? eraHeroes().filter(i => A.HEROES[i].e === A.HEROES[viewCar].e) :A.CARS.map((c, i) => i).filter(i => A.CARS[i].group === A.CARS[viewCar].group);
     openCarView(same[(same.indexOf(viewCar) + d + same.length) % same.length]);
   }
   $('#cvPrev').addEventListener('click', () => stepCarView(-1));
