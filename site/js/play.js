@@ -264,7 +264,8 @@
       const groups = A.GROUPS.filter(g => A.CARS.some(c => c.group === g));
       if (A.heroMode) { // 장애물 달리기: 시대별 역사 인물을 골라요
         $('#carLabel').textContent = '내 역사 인물 고르기';
-        $('#carPick').innerHTML = A.HEROES.map((h, i) => `<button type="button" class="car-opt hero-opt" role="radio" aria-checked="false" data-car="${i}" aria-label="${h.era} ${h.name}">${A.carSVG(i)}<small>${h.era}</small><span>${h.name}</span></button>`).join('');
+        // 지금 단원 시대 인물만 보여요(학생 휴대폰이 받을 그림을 줄여요). 그 시대 인물이 없으면 모두
+        $('#carPick').innerHTML = eraHeroes().map(i => [A.HEROES[i], i]).map(([h, i]) => `<button type="button" class="car-opt hero-opt" role="radio" aria-checked="false" data-car="${i}" aria-label="${h.era} ${h.name}">${A.carSVG(i)}<small>${h.era}</small><span>${h.name}</span></button>`).join('');
       } else
       $('#carPick').innerHTML = `<div class="car-tabs" role="tablist">${groups.map((g, k) => `<button type="button" class="car-tab" role="tab" data-g="${k}" aria-selected="${k === 0}">${g}</button>`).join('')}</div>` +
         A.CARS.map((c, i) => `<button type="button" class="car-opt" role="radio" aria-checked="false" data-car="${i}" data-g="${groups.indexOf(c.group)}" aria-label="${c.name}"${groups.indexOf(c.group) ? ' hidden' : ''}>${A.carSVG(i)}<span>${c.name}</span></button>`).join('');
@@ -317,6 +318,7 @@
     $('#joinForm').classList.toggle('hidden', on);
     $('#quickGo').disabled = false;
     $('#quickGo').textContent = '입장하기';
+    $('#quickEdit').textContent = A.heroMode ? '이름·번호·인물 바꾸기' : '이름·번호·탈것 바꾸기';
   }
   $('#quickEdit').addEventListener('click', () => showQuick(false));
   $('#quickGo').addEventListener('click', () => {
@@ -328,6 +330,10 @@
   // ---------- 탈것 크게 보기 ----------
   let viewCar = null;
   // 탈것(레이스) 또는 역사 인물(달리기)의 이름과 묶음
+  function eraHeroes() {
+    const all = A.HEROES.map((h, i) => i), mine = all.filter(i => meta && A.HEROES[i].e === meta.era);
+    return mine.length ? mine : all;
+  }
   const carInfo = i => A.heroMode ? { group: A.hero(i).era, name: A.hero(i).name } : A.CARS[i];
   const runMode = () => !!meta && meta.mode === 'run';
   function openCarView(i) {
@@ -343,7 +349,7 @@
   function closeCarView() { $('#carView').classList.add('hidden'); viewCar = null; }
   // 같은 종류 안에서 앞뒤로 넘겨 봐요
   function stepCarView(d) {
-    const same = A.heroMode ? A.HEROES.map((h, i) => i) : A.CARS.map((c, i) => i).filter(i => A.CARS[i].group === A.CARS[viewCar].group);
+    const same = A.heroMode ? eraHeroes() : A.CARS.map((c, i) => i).filter(i => A.CARS[i].group === A.CARS[viewCar].group);
     openCarView(same[(same.indexOf(viewCar) + d + same.length) % same.length]);
   }
   $('#cvPrev').addEventListener('click', () => stepCarView(-1));

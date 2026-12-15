@@ -32,7 +32,7 @@
     if (key !== heroUid) {
       heroUid = key;
       $('#lbHero').innerHTML = p
-        ? `<span class="hero-car">${A.quarterSVG(p.car)}</span><b>${opt.esc(p.nick)}</b><em>${p.no ? p.no + '번 ' : ''}${A.CARS[p.car % A.CARS.length].name} 입장!</em>`
+        ? `<span class="hero-car">${A.heroMode ? A.carSVG(p.car) : A.quarterSVG(p.car)}</span><b>${opt.esc(p.nick)}</b><em>${p.no ? p.no + '번 ' : ''}${A.heroMode ? A.hero(p.car).name : A.CARS[p.car % A.CARS.length].name} 입장!</em>`
         : '<b class="wait">첫 번째 용사를<br>기다려요</b>';
       if (fresh.length) { $('#lbHero').classList.remove('in'); void $('#lbHero').offsetWidth; $('#lbHero').classList.add('in'); }
     }
