@@ -612,11 +612,6 @@ body.phone { background: var(--cheong-deep); }
 #haHp { position: absolute; left: 52%; top: 50%; transform: translate(-50%, -50%); min-width: 92px; color: #fff; background: rgba(12,16,28,.82); border-radius: 10px; padding: 5px 8px 7px; text-align: center; font: 700 13px/1.2 var(--font-body); white-space: nowrap; }
 #haHp i { display: block; height: 8px; margin-top: 4px; border-radius: 4px; background: #4a5066; overflow: hidden; }
 #haHp u { display: block; height: 100%; background: #ff6a5e; transition: width .25s; }
-.answers.is-prey { grid-template-columns: 1fr 1fr; flex: 1; max-height: 46vh; }
-.race-screen .ans.prey { display: grid; justify-items: center; align-content: center; gap: 4px; padding: 10px 8px; text-align: center; font-size: 15px; font-weight: 600; word-break: keep-all; line-height: 1.35; }
-.prey img { width: min(100%, 132px); max-height: 18vh; object-fit: contain; }
-.prey b { font-size: 18px; }
-.prey em { font-style: normal; font-weight: 800; font-size: 22px; color: #0a5fd6; }
 .key-card { background: #fff; color: #1d1d1f; border-radius: 18px; padding: 24px 18px; display: grid; gap: 8px; justify-items: center; text-align: center; word-break: keep-all; }
 .key-card small { font-size: 16px; color: #5b6475; font-weight: 600; }
 .key-card b { font-size: 28px; line-height: 1.3; color: #0a5fd6; }
@@ -626,3 +621,46 @@ body.phone { background: var(--cheong-deep); }
 .hunt .is-mc .ch-pic { width: 60px; height: 60px; }
 /* 정답 알림은 사냥 장면 바로 아래, 문제 카드 자리에(명중하는 모습을 가리지 않게) */
 .hunt .flash { top: calc(max(10px, env(safe-area-inset-top)) + clamp(96px, 16dvh, 190px) + 88px); }
+
+/* ===== 몬스터 사냥: 시대 탐험 지도(explore.js). 윗줄(시간·점수)만 남기고 화면 가득 ===== */
+#huntMap { position: fixed; inset: 0; z-index: 2; overflow: hidden; background: #7f9a55; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#huntMap.hidden { display: none; }
+#huntMap img { pointer-events: none; }
+.hm-world { position: absolute; left: 0; top: 0; background-size: 100% 100%; will-change: transform; }
+.hm-p, .hm-m { position: absolute; left: 0; top: 0; display: grid; justify-items: center; will-change: transform; }
+.hm-p img { width: 72px; height: 72px; object-fit: contain; filter: drop-shadow(0 5px 3px rgba(0,0,0,.35)); }
+.hm-p.me img { width: 104px; height: 104px; }
+.hm-p.me::before { content: ''; position: absolute; left: 50%; bottom: 2px; width: 62px; height: 22px; margin-left: -31px; border-radius: 50%; background: rgba(255,214,64,.55); border: 2px solid #ffd640; }
+.hm-p.me img { position: relative; }
+.hm-p span, .hm-m span { font: 700 12px/1.3 var(--font-body); white-space: nowrap; border-radius: 7px; padding: 1px 7px 2px; background: #fff; color: #1d1d1f; }
+.hm-p.blue span { background: #0a5fd6; color: #fff; }
+.hm-m span { background: rgba(16,16,24,.82); color: #ffe08a; }
+.hm-m img { width: 84px; height: 84px; object-fit: contain; filter: drop-shadow(0 8px 5px rgba(0,0,0,.4)); }
+.hm-m.big img { width: 138px; height: 138px; }
+/* 시대의 문: 잠겨 있을 때는 어둡게, 열리면 빛나요 */
+.hm-gate { position: absolute; left: 0; top: 0; width: 128px; text-align: center; z-index: 1; }
+.hm-gate i { display: block; height: 118px; border: 12px solid #6d4a2f; border-bottom: 0; border-radius: 64px 64px 0 0; background: #2a2430; box-shadow: 0 8px 14px rgba(0,0,0,.35); }
+.hm-gate b { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); font: 700 14px/1.25 var(--font-body); color: #fff; width: 96px; word-break: keep-all; }
+.hm-gate.open i { border-color: #ffcf4a; background: radial-gradient(circle at 50% 60%, #fff 0, #ffe89a 45%, #ffbf3a 100%); animation: hm-glow 1s ease-in-out infinite alternate; }
+.hm-gate.open b { color: #3a2500; }
+@keyframes hm-glow { to { box-shadow: 0 0 0 10px rgba(255,214,64,.45), 0 0 46px 18px rgba(255,214,64,.75); } }
+.hm-top { position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: grid; justify-items: center; gap: 5px; min-width: 250px; max-width: calc(100% - 24px); padding: 8px 16px 10px; border-radius: 16px; background: rgba(16,16,24,.8); color: #fff; pointer-events: none; text-align: center; font-family: var(--font-body); word-break: keep-all; }
+.hm-era { font-size: 19px; }
+.hm-goal { font-size: 15px; font-weight: 600; color: #ffe08a; }
+.hm-dots { display: flex; gap: 6px; }
+.hm-dots i { width: 18px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.28); }
+.hm-dots .done { background: #ffd640; }
+.hm-dots .now { background: #fff; }
+.hm-stick { position: absolute; left: -48px; top: -48px; width: 96px; height: 96px; border-radius: 50%; background: rgba(255,255,255,.28); border: 2px solid rgba(255,255,255,.7); pointer-events: none; }
+.hm-stick i { position: absolute; left: 24px; top: 24px; width: 44px; height: 44px; border-radius: 50%; background: #fff; }
+.hm-tip { position: absolute; left: 50%; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 100px); transform: translateX(-50%); margin: 0; padding: 9px 16px; border-radius: 999px; background: rgba(16,16,24,.8); color: #fff; font: 600 15px/1.3 var(--font-body); white-space: nowrap; pointer-events: none; }
+.hm-card { position: absolute; left: 50%; top: 44%; transform: translate(-50%, 0); width: min(320px, calc(100% - 40px)); display: grid; gap: 6px; padding: 18px 20px; border-radius: 20px; background: rgba(255,250,235,.96); color: #2a1c0e; text-align: center; word-break: keep-all; pointer-events: none; }
+.hm-card b { font: 800 26px/1.25 var(--font-body); }
+.hm-card span { font: 600 16px/1.45 var(--font-body); }
+.hm-stick.hidden, .hm-tip.hidden, .hm-card.hidden, .hm-gate.hidden { display: none; }
+#sRace.on-map .hud { z-index: 3; pointer-events: none; }
+#sRace.on-map .mini, #sRace.on-map .st-scene { display: none; }
+#sRace.on-map .qtime, #sRace.on-map .qcard, #sRace.on-map .answers, #sRace.on-map .item-slot { visibility: hidden; }
+
+/* 끝 화면: 낱말 중간에서 줄이 바뀌지 않게 */
+.done { word-break: keep-all; }

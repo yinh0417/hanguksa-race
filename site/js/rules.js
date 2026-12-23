@@ -166,7 +166,28 @@
   }
 
   // ---------- 몬스터 사냥 ----------
-  // 학생 기록: pos 점수, dmg 이무기에게 준 피해(정답 수), kills 잡은 몬스터 수, mon 지금 사냥감 { k: 'small'|'big', hp }
+  // 학생 기록: pos 점수, dmg 이무기에게 준 피해(정답 수), kills 잡은 몬스터 수, mon 지금 사냥감 { k: 'small'|'big', hp, id 그림 }
+  //            era 지금 있는 시대(HUNT_ERAS 차례), gate 이 시대에서 잡은 수(문을 여는 데 씀), xy 지도 위 자리(0~1000)
+  // 선사 시대에서 출발해 몬스터를 잡아 '시대의 문'을 열고 다음 시대로 가요
+  // map 지도(img/maps), scene 싸울 때 배경(ERAS의 id와 장면), come 이 시대로 들어올 때 보여 주는 말, small·big 나오는 몬스터(img/monsters)
+  const HUNT_ERAS = [
+    { map: 'pre', name: '선사 시대', scene: ['e1', 0], small: 'dokkaebi', big: 'eoduksini', come: '돌을 다듬어 사냥하던 때부터 농사를 시작한 때까지' },
+    { map: 'gojoseon', name: '고조선과 여러 나라', scene: ['e1', 3], small: 'dokkaebi', big: 'gumiho', come: '우리 역사 첫 나라 고조선이 서고, 여러 나라가 자라났어요' },
+    { map: 'three', name: '삼국 시대', scene: ['e2', 0], small: 'gumiho', big: 'eoduksini', come: '고구려, 백제, 신라가 힘을 겨루며 발전했어요' },
+    { map: 'namguk', name: '남북국 시대', scene: ['e2', 3], small: 'dokkaebi', big: 'gumiho', come: '삼국 통일 전쟁을 지나 통일 신라와 발해가 나란히 섰어요' },
+    { map: 'goryeo', name: '고려 시대', scene: ['e3', 0], small: 'dokkaebi', big: 'bulgasari', come: '후삼국을 통일한 고려가 새 시대를 열었어요' },
+    { map: 'joseon', name: '조선 시대', scene: ['e4', 0], small: 'duoksini', big: 'gangcheori', come: '1392년, 유교를 바탕으로 한 조선이 세워졌어요' },
+    { map: 'open', name: '개항기와 대한제국', scene: ['e6', 0], small: 'duoksini', big: 'bulgasari', come: '1876년 강화도 조약으로 항구를 열었어요' },
+    { map: 'indep', name: '일제 강점기 독립운동', scene: ['e7a', 0], small: 'dokkaebi', big: 'eoduksini', come: '1910년 나라를 빼앗겼지만, 독립운동은 멈추지 않았어요' }
+  ];
+  const huntEra = s => HUNT_ERAS[Math.max(0, Math.min(HUNT_ERAS.length - 1, (s && s.era) || 0))];
+  const huntGateOpen = s => (s.era || 0) < HUNT_ERAS.length - 1 && (s.gate || 0) >= C.hunt.gateKills;
+  function huntTravel(s) { // 열린 문으로 들어가면 다음 시대로
+    if (!huntGateOpen(s)) return false;
+    s.era = (s.era || 0) + 1;
+    s.gate = 0;
+    return true;
+  }
   // 정답·오답 하나를 기록에 반영하고, 무슨 일이 있었는지 돌려줘요
   function huntHit(s, ok, boss) {
     const H = C.hunt, k = boss ? 'boss' : (s.mon && s.mon.k) || 'small';
@@ -179,8 +200,8 @@
     const hp = ((s.mon && s.mon.hp) || 1) - 1, kill = hp <= 0;
     const pts = H.hit + (kill && k === 'big' ? H.bigBonus : 0);
     s.pos = (s.pos || 0) + pts;
-    if (kill) s.kills = (s.kills || 0) + 1;
-    s.mon = kill ? null : { k, hp };
+    if (kill) { s.kills = (s.kills || 0) + 1; s.gate = (s.gate || 0) + 1; }
+    s.mon = kill ? null : Object.assign({}, s.mon, { k, hp });
     return { k, pts, kill };
   }
   // 팀 점수: 사냥으로 얻은 점수만(이무기 점수는 반 전체의 것). 인원이 다르면 많은 팀에 맞춰 적은 팀을 올려 줘요
@@ -346,7 +367,7 @@
     bannedWordIn, normalizeNick,
     ITEMS, ERAS, era, shuffle, nextOrder, rollGoodItem, rollBadItem, rollYut, comboBonus, ranking, attackTarget,
     accuracy, sceneIndex, raceClock, rankSecret, conceptCards, questionStats, answerText, TEMPLATE, parseSheet, validateRow,
-    cleanQuestion, SAMPLE_7B, checkShort, choHint, huntHit, huntScore, huntBoss, huntTeams,
+    cleanQuestion, SAMPLE_7B, checkShort, choHint, huntHit, huntScore, huntBoss, huntTeams, HUNT_ERAS, huntEra, huntGateOpen, huntTravel,
     timeLimit: q => (q.type === 'ox' ? C.timeLimit.ox : q.type === 'sa' ? (C.timeLimit.sa || 40) : C.timeLimit.mc) * 1000
   };
 })();

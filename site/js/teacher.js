@@ -1592,7 +1592,7 @@
     if (huntMode()) {
       const sc = G.huntScore(approvedList(), states), boss = G.huntBoss(approvedList(), states);
       const kills = ranked.reduce((n, r) => n + ((states[r.uid] || {}).kills || 0), 0);
-      $('#huntResult').innerHTML = `<p class="${sc.blue >= sc.white ? 'win' : ''} blue">청팀 <b>${sc.blue}</b></p><p class="mid">${sc.blue === sc.white ? '무승부!' : (sc.blue > sc.white ? '청팀' : '백팀') + ' 승리!'}<small>${boss.left ? `이무기 체력이 ${boss.left}만큼 남았어요` : '모두 함께 이무기를 물리쳤어요'} · 잡은 몬스터 ${kills}마리</small></p><p class="${sc.white >= sc.blue ? 'win' : ''} white"><b>${sc.white}</b> 백팀</p>`;
+      $('#huntResult').innerHTML = `<p class="${sc.blue >= sc.white ? 'win' : ''} blue">청팀 <b>${sc.blue}</b></p><p class="mid">${sc.blue === sc.white ? '무승부!' : (sc.blue > sc.white ? '청팀' : '백팀') + ' 승리!'}<small>${boss.left ? `이무기 체력이 ${boss.left}만큼 남았어요` : '모두 함께 이무기를 물리쳤어요'} · 잡은 몬스터 ${kills}마리<br>가장 멀리 간 시대 ${G.HUNT_ERAS[Math.max(0, ...approvedList().map(p => (states[p.uid] || {}).era || 0))].name}</small></p><p class="${sc.white >= sc.blue ? 'win' : ''} white"><b>${sc.white}</b> 백팀</p>`;
     }
     const order = [1, 0, 2]; // 2위, 1위, 3위 순서로 놓기
     $('#podium').innerHTML = order.map(i => {

@@ -17,6 +17,17 @@ s = { pos: 10, mon: { k: 'big', hp: 2 } }; // 틀리면 달아나고 점수는 �
 G.huntHit(s, false, false);
 assert.strictEqual(s.mon, null); assert.strictEqual(s.pos, 10);
 
+s = {}; // 시대 여행: 몬스터를 잡아야 문이 열리고, 마지막 시대에는 문이 없어요
+assert.strictEqual(G.huntTravel(s), false);
+for (let i = 1; i < G.HUNT_ERAS.length; i++) {
+  for (let k = 0; k < H.gateKills; k++) { s.mon = { k: 'small', hp: 1, id: 'dokkaebi' }; G.huntHit(s, true, false); }
+  assert.strictEqual(G.huntTravel(s), true); assert.strictEqual(s.era, i); assert.strictEqual(s.gate, 0);
+}
+s.mon = { k: 'big', hp: 3, id: 'eoduksini' }; G.huntHit(s, true, false);
+assert.deepStrictEqual(s.mon, { k: 'big', hp: 2, id: 'eoduksini' }); // 싸우는 동안 같은 몬스터
+s.gate = 9; assert.strictEqual(G.huntTravel(s), false);
+assert(G.HUNT_ERAS.every(e => G.era(e.scene[0]).id === e.scene[0]));
+
 const people = n => Array.from({ length: n }, (_, i) => ({ uid: 'u' + i }));
 for (const n of [0, 1, 7, 30]) { // 두 팀 인원 차이는 많아야 1명
   const v = Object.values(G.huntTeams(people(n))), b = v.filter(t => t === 'blue').length;

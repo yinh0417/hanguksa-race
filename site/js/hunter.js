@@ -1,9 +1,9 @@
-/* 몬스터 사냥: 선생님 큰 화면. 왼쪽 청팀·오른쪽 백팀 인물이 가운데 몬스터를 공격해요(규칙은 rules.js의 hunt…)
+/* 몬스터 사냥: 선생님 큰 화면(규칙은 rules.js의 hunt…)
+   탐험하는 동안: 선사 시대부터 독립운동까지 시대 지도 여덟 칸에 학생들이 지금 있는 자리를 보여 줘요
+   이무기 총공격: 왼쪽 청팀·오른쪽 백팀 인물이 가운데 이무기를 공격해요
    움직임은 element.animate로 해요(이 노트북은 '움직임 줄이기'가 켜져 있어도 효과가 보이게) */
 (function () {
   const G = window.GAME, A = window.ART;
-  // 떼로 나오는 몬스터 자리(%): 왼쪽, 위쪽, 너비
-  const HORDE = [['dokkaebi', 36, 24, 9], ['dokkaebi', 55, 20, 9], ['eoduksini', 41, 38, 18], ['dokkaebi', 35, 68, 10], ['dokkaebi', 55, 70, 10]];
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function create(host) {
@@ -11,10 +11,10 @@
     el.className = 'hunt-view';
     el.innerHTML = `<div class="hv-score"><span class="blue">청팀 <b>0</b></span><i></i><span class="white"><b>0</b> 백팀</span></div>
       <div class="hv-boss hidden"><b>이무기</b><span><u></u></span></div><div class="hv-field"></div>
-      <div class="hv-team blue"></div><div class="hv-team white"></div>`;
+      <div class="hv-team blue"></div><div class="hv-team white"></div><div class="hv-map">${G.HUNT_ERAS.map((e, i) => `<section data-i="${i}" style="background-image:url(img/maps/${e.map}.webp)"><h3>${i + 1}. ${e.name}<small></small></h3><img class="hv-mm" src="img/monsters/${e.small}.webp" alt=""><img class="hv-mm big" src="img/monsters/${e.big}.webp" alt=""></section>`).join('')}</div>`;
     host.appendChild(el);
     const $ = s => el.querySelector(s), field = $('.hv-field'), seen = {};
-    let roster = '', scene = '';
+    let roster = '';
 
     function drawTeams(list) {
       const sig = list.map(p => p.uid + p.team + p.hero).join('|');
@@ -27,19 +27,57 @@
         box.innerHTML = mine.map(p => `<div class="hv-p" data-uid="${esc(p.uid)}"><span>${esc(p.nick)}</span><img src="img/heroes/${A.hero(p.hero).id}-back.png" alt=""></div>`).join('');
       });
     }
-    function drawScene(boss) {
-      const s = boss ? 'boss' : 'horde';
-      if (s === scene) return;
-      scene = s;
-      field.innerHTML = (boss ? [['imugi', 33.5, 24, 33]] : HORDE).map(([id, x, y, w]) => `<div class="hv-m" data-id="${id}" style="left:${x}%;top:${y}%;width:${w}%"><img src="img/monsters/${id}.webp" alt=""></div>`).join('');
-      field.querySelectorAll('.hv-m').forEach((m, i) => m.animate([{ transform: 'none' }, { transform: `translateY(${boss ? -10 : -14}px)` }], { duration: 1300 + i * 170, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }));
-      if (boss) field.firstChild.firstChild.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: .7 }, { transform: 'none', opacity: 1 }], { duration: 1100, easing: 'ease-out' });
+    function drawScene() {
+      if (field.firstChild) return;
+      field.innerHTML = '<div class="hv-m" style="left:33.5%;top:24%;width:33%"><img src="img/monsters/imugi.webp" alt=""></div>';
+      field.firstChild.animate([{ transform: 'none' }, { transform: 'translateY(-10px)' }], { duration: 1300, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
+      field.firstChild.firstChild.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: .7 }, { transform: 'none', opacity: 1 }], { duration: 1100, easing: 'ease-out' });
     }
-    // 한 학생의 명중: 빛이 날아가 몬스터에 맞고 점수가 떠올라요. 정답 낱말은 보여 주지 않아요(아직 푸는 친구가 볼 수 있어서)
+    // 시대 지도: 학생마다 지금 있는 시대 칸의 제자리로 옮겨요. 다음 시대로 가면 그 칸에 다시 나타나요
+    const walk = {}, first = {}, rooms = [...el.querySelectorAll('.hv-map section')];
+    rooms.forEach(sec => sec.querySelectorAll('.hv-mm').forEach((m, i) => m.animate([{ transform: 'none' }, { transform: `translate(${i ? -30 : 40}%, -12%)` }], { duration: 2600 + i * 900, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' })));
+    function drawMap(list, states) {
+      const count = rooms.map(() => 0);
+      list.forEach((p, i) => {
+        const s = states[p.uid] || {}, era = Math.min(rooms.length - 1, s.era || 0);
+        // 아직 걷지 않은 학생은 아래쪽에 고르게 세워 둬요
+        const xy = s.xy || [150 + (i * 137) % 700, 480 + (i * 211) % 370];
+        let w = walk[p.uid];
+        if (!w) {
+          w = walk[p.uid] = { era: -1, el: document.createElement('div') };
+          w.el.innerHTML = `<span>${esc(p.nick)}</span><img src="img/heroes/${A.hero(p.hero).id}.png" alt="">`;
+        }
+        w.el.className = 'hv-w ' + (p.team || '');
+        if (w.era !== era) {
+          if (w.era >= 0) w.el.animate([{ opacity: 0, scale: '2.2' }, { opacity: 1, scale: '1' }], { duration: 700, easing: 'ease-out' });
+          w.era = era; w.x = xy[0]; w.y = xy[1];
+          rooms[era].appendChild(w.el);
+          if (era && first[era] == null) { first[era] = p.uid; rooms[era].querySelector('small').textContent = `첫 도착 ${p.nick}`; }
+        }
+        w.x += (xy[0] - w.x) * .05; w.y += (xy[1] - w.y) * .05;
+        w.el.style.left = (6 + w.x * .088).toFixed(2) + '%';
+        w.el.style.top = (20 + w.y * .075).toFixed(2) + '%';
+        w.el.style.zIndex = Math.round(w.y);
+        count[era]++;
+      });
+      Object.keys(walk).forEach(u => { if (!list.some(p => p.uid === u)) { walk[u].el.remove(); delete walk[u]; } });
+      rooms.forEach((sec, i) => { const g = String(1 + Math.min(1.2, count[i] * .08)); if (sec.style.flexGrow !== g) sec.style.flexGrow = g; sec.classList.toggle('empty', !count[i]); });
+    }
+    // 탐험 중 정답: 그 학생 머리 위로 점수가 떠올라요
+    function score(p, fx) {
+      const w = walk[p.uid];
+      if (!w || !fx.pts) return;
+      const n = document.createElement('b');
+      n.className = 'hv-pts ' + p.team;
+      n.textContent = '+' + fx.pts;
+      w.el.appendChild(n);
+      w.el.querySelector('img').animate([{ transform: 'none' }, { transform: 'translateY(-26%) scale(1.25)' }, { transform: 'none' }], { duration: 480, easing: 'ease-out' });
+      n.animate([{ transform: 'translate(-50%, 0) scale(.6)', opacity: 0 }, { transform: 'translate(-50%, -40%) scale(1.1)', opacity: 1, offset: .2 }, { transform: 'translate(-50%, -170%)', opacity: 0 }], { duration: 1200, easing: 'ease-out' }).onfinish = () => n.remove();
+    }
+    // 이무기 총공격 때 한 학생의 명중: 빛이 날아가 몬스터에 맞고 점수가 떠올라요. 정답 낱말은 보여 주지 않아요(아직 푸는 친구가 볼 수 있어서)
     function attack(p, fx) {
       const from = [...el.querySelectorAll('.hv-p')].find(d => d.dataset.uid === p.uid);
-      const id = { small: 'dokkaebi', big: 'eoduksini', boss: 'imugi' }[fx.k];
-      const all = [...field.querySelectorAll(`.hv-m[data-id="${id}"]`)], to = all[Math.floor(Math.random() * all.length)];
+      const to = field.querySelector('.hv-m');
       if (!from || !to) return;
       const o = el.getBoundingClientRect(), a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
       const x1 = a.left + a.width / 2 - o.left, y1 = a.top + a.height * .5 - o.top;
@@ -50,9 +88,7 @@
       el.appendChild(shot);
       shot.animate([{ transform: `translate(${x1}px, ${y1}px) scale(.6)` }, { transform: `translate(${x2}px, ${y2}px) scale(1.2)` }], { duration: 380, easing: 'ease-in', fill: 'forwards' }).onfinish = () => {
         shot.remove();
-        to.firstChild.animate(fx.type === 'slay'
-          ? [{ transform: 'none', opacity: 1 }, { transform: 'scale(1.3) rotate(10deg)', opacity: 1, offset: .15 }, { transform: 'scale(.1) rotate(60deg)', opacity: 0, offset: .4 }, { transform: 'scale(.1)', opacity: 0, offset: .7 }, { transform: 'none', opacity: 1 }]
-          : [{ transform: 'none', filter: 'brightness(1)' }, { transform: 'translateX(8px)', filter: 'brightness(1.9)' }, { transform: 'translateX(-6px)' }, { transform: 'none', filter: 'brightness(1)' }], { duration: fx.type === 'slay' ? 1300 : 300 });
+        to.firstChild.animate([{ transform: 'none', filter: 'brightness(1)' }, { transform: 'translateX(8px)', filter: 'brightness(1.9)' }, { transform: 'translateX(-6px)' }, { transform: 'none', filter: 'brightness(1)' }], { duration: 300 });
         const n = document.createElement('b');
         n.className = 'hv-pts ' + p.team;
         n.textContent = '+' + fx.pts;
@@ -66,8 +102,8 @@
     return {
       // list: [{ uid, nick, hero, team, fx }] / opts: { now, boss(이무기 총공격 때인지), states }
       frame(list, opts) {
-        drawTeams(list);
-        drawScene(opts.boss);
+        el.classList.toggle('boss', !!opts.boss);
+        if (opts.boss) { drawTeams(list); drawScene(); } else drawMap(list, opts.states);
         const sc = G.huntScore(list, opts.states);
         ['blue', 'white'].forEach(t => { const b = $(`.hv-score .${t} b`); if (b.textContent !== String(sc[t])) b.textContent = sc[t]; });
         $('.hv-boss').classList.toggle('hidden', !opts.boss);
@@ -76,7 +112,7 @@
           const fx = p.fx || {};
           if (!fx.at || seen[p.uid] === fx.at) return;
           seen[p.uid] = fx.at;
-          if (opts.now - fx.at < 3000) attack(p, fx);
+          if (opts.now - fx.at < 3000) (opts.boss ? attack : score)(p, fx);
         });
       },
       destroy() { el.remove(); }
