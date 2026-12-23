@@ -593,3 +593,36 @@ body.phone { background: var(--cheong-deep); }
 /* 장애물 달리기: 왼쪽 위 작은 화면과 인물 고르기 */
 .run-mini { display: block; width: 100%; height: 100%; }
 .hero-opt small { display: block; font-size: 11px; opacity: .7; }
+
+/* ===== 몬스터 사냥: 윗줄(시간·내 점수) 아래에 내 인물과 몬스터가 마주 보는 장면 ===== */
+.hunt .hud { grid-template-columns: 1fr auto; }
+.hunt .hud .st-time { grid-row: 1; justify-self: start; }
+.hunt .hud .rank-box { grid-row: 1; grid-column: 2; display: flex; align-items: baseline; gap: 2px; padding: 4px 12px; }
+.hunt .rank-box b { font-size: 26px; }
+.hunt .rank-box small { order: -1; margin-right: 6px; font-size: 15px; opacity: 1; }
+.rank-box[data-team="blue"] { background: #0a5fd6; }
+.rank-box[data-team="white"] { background: #fff; color: #1d1d1f; }
+.hunt .mini { grid-column: 1 / -1; aspect-ratio: auto; height: clamp(96px, 16dvh, 190px); background: rgba(16,16,24,.35); }
+.hunt .st-scene { color: #fff; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#haHero { position: absolute; left: 6%; bottom: -4%; height: 92%; }
+#haMon { position: absolute; right: 7%; bottom: 2%; height: 76%; }
+#haMon[data-k="big"] { height: 88%; }
+#haMon[data-k="boss"] { height: 100%; right: 3%; bottom: -2%; }
+#haMon img { height: 100%; display: block; }
+#haHp { position: absolute; left: 52%; top: 50%; transform: translate(-50%, -50%); min-width: 92px; color: #fff; background: rgba(12,16,28,.82); border-radius: 10px; padding: 5px 8px 7px; text-align: center; font: 700 13px/1.2 var(--font-body); white-space: nowrap; }
+#haHp i { display: block; height: 8px; margin-top: 4px; border-radius: 4px; background: #4a5066; overflow: hidden; }
+#haHp u { display: block; height: 100%; background: #ff6a5e; transition: width .25s; }
+.answers.is-prey { grid-template-columns: 1fr 1fr; flex: 1; max-height: 46vh; }
+.race-screen .ans.prey { display: grid; justify-items: center; align-content: center; gap: 4px; padding: 10px 8px; text-align: center; font-size: 15px; font-weight: 600; word-break: keep-all; line-height: 1.35; }
+.prey img { width: min(100%, 132px); max-height: 18vh; object-fit: contain; }
+.prey b { font-size: 18px; }
+.prey em { font-style: normal; font-weight: 800; font-size: 22px; color: #0a5fd6; }
+.key-card { background: #fff; color: #1d1d1f; border-radius: 18px; padding: 24px 18px; display: grid; gap: 8px; justify-items: center; text-align: center; word-break: keep-all; }
+.key-card small { font-size: 16px; color: #5b6475; font-weight: 600; }
+.key-card b { font-size: 28px; line-height: 1.3; color: #0a5fd6; }
+.key-card span { font-size: 15px; color: #5b6475; }
+/* 사냥 장면이 자리를 더 쓰니, 네 보기가 한 화면에 들어오게 그림을 조금 작게 */
+.hunt .answers.is-mc { grid-auto-rows: minmax(56px, 1fr); gap: 8px; }
+.hunt .is-mc .ch-pic { width: 60px; height: 60px; }
+/* 정답 알림은 사냥 장면 바로 아래, 문제 카드 자리에(명중하는 모습을 가리지 않게) */
+.hunt .flash { top: calc(max(10px, env(safe-area-inset-top)) + clamp(96px, 16dvh, 190px) + 88px); }

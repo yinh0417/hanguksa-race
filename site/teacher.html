@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>이동규 선생님과 함께하는 한국사 복습 퀴즈 레이스 선생님 화면</title>
+<title>이동규 선생님과 함께하는 한국사 복습 퀴즈 게임 선생님 화면</title>
 <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Serif+KR:wght@900&display=swap" rel="stylesheet">
@@ -17,7 +17,7 @@
 <!-- 로그인 -->
 <main id="vLogin" class="view login hidden">
   <form id="loginForm" class="login-card">
-    <h1><span class="title-top">이동규 선생님과 함께하는</span> 한국사 복습 퀴즈 레이스</h1>
+    <h1><span class="title-top">이동규 선생님과 함께하는</span> 한국사 복습 퀴즈 게임</h1>
     <p>선생님 화면은 로그인한 뒤에 열려요.</p>
     <label>이메일 <input type="email" id="loginEmail" autocomplete="username" required></label>
     <label>비밀번호 <input type="password" id="loginPw" autocomplete="current-password" required></label>
@@ -29,7 +29,7 @@
 <!-- 홈 -->
 <main id="vHome" class="view home hidden">
   <header class="home-head">
-    <h1 class="brand"><span class="title-top">이동규 선생님과 함께하는</span> 한국사 복습 퀴즈 레이스</h1>
+    <h1 class="brand"><span class="title-top">이동규 선생님과 함께하는</span> 한국사 복습 퀴즈 게임</h1>
     <nav class="tabs" role="tablist" aria-label="선생님 메뉴">
       <button class="tab" role="tab" data-tab="open" aria-selected="true">게임 열기</button>
       <button class="tab" role="tab" data-tab="sets" aria-selected="false">문제 세트</button>
@@ -40,7 +40,7 @@
 
   <section id="tab-open" class="tab-body" role="tabpanel">
     <h2>어떤 게임으로 할까요?</h2>
-    <div id="modePick" class="class-chips mode-chips"><button type="button" class="class-chip" data-mode="race" aria-pressed="true">🏎️ 레이스</button><button type="button" class="class-chip" data-mode="run" aria-pressed="false">🏃 장애물 달리기</button></div>
+    <div id="modePick" class="class-chips mode-chips"><button type="button" class="class-chip" data-mode="race" aria-pressed="true">🏎️ 자동차 레이스</button><button type="button" class="class-chip" data-mode="run" aria-pressed="false">🏃 장애물 달리기</button><button type="button" class="class-chip" data-mode="hunt" aria-pressed="false">🐉 몬스터 사냥</button></div>
     <h2>어느 반이 할까요?</h2>
     <div id="classPick" class="class-chips"></div>
     <div class="row-between"><h2>어떤 문제로 할까요?</h2><button class="btn small" data-set-order type="button">단원 번호 큰 순</button></div>
@@ -175,10 +175,11 @@
 <!-- 결과 -->
 <main id="vResults" class="view stage results-view hidden">
   <header class="stage-head">
-    <div class="sh-left"><span class="chip-class" id="rsClass"></span><h1>레이스 결과</h1></div>
+    <div class="sh-left"><span class="chip-class" id="rsClass"></span><h1 id="rsHead">레이스 결과</h1></div>
     <button class="btn yellow" id="rsReview">문제 다시 풀기</button>
   </header>
   <div class="results-scroll" id="resultsScroll">
+    <div id="huntResult" class="hunt-result hidden"></div>
     <p class="podium-call" id="podiumCall" aria-live="polite"></p>
     <div class="podium" id="podium"></div>
     <h2 class="all-title">전체 순위 <span class="hint-inline">아래로 내려 보세요</span></h2>
@@ -219,6 +220,7 @@
 <script src="js/songs.js?v=dev"></script>
 <script src="js/sound.js?v=dev"></script>
 <script src="js/runner.js?v=dev"></script>
+<script src="js/hunter.js?v=dev"></script>
 <script src="js/lobby.js?v=dev"></script>
 <script src="js/caster.js?v=dev"></script>
 <script type="module" src="js/ai-voice.js?v=dev"></script>

@@ -54,7 +54,7 @@
   function approved() {
     return Object.entries(players)
       .filter(([, p]) => p && p.status === 'approved')
-      .map(([id, p]) => ({ uid: id, nick: p.nick, car: p.car || 0 }));
+      .map(([id, p]) => ({ uid: id, nick: p.nick, car: p.car || 0, team: p.team }));
   }
   function myRank() {
     const list = approved();
@@ -189,7 +189,7 @@
       questions = qs || [];
       if (!listening) {
         listening = true;
-        DB.on(`rooms/${code}/meta`, v => { meta = v; A.heroMode = runMode(); metaLoaded = true; route(); });
+        DB.on(`rooms/${code}/meta`, v => { meta = v; A.heroMode = runMode() || huntMode(); if (huntMode()) loadPrey(); metaLoaded = true; route(); });
         DB.on(`rooms/${code}/players`, v => { players = v || {}; myP = players[uid] || null; playersLoaded = true; route(); });
         DB.on(`rooms/${code}/state`, v => { states = v || {}; statesLoaded = true; route(); });
       }
@@ -232,7 +232,7 @@
     if (meta.status === 'racing') {
       if (!statesLoaded) return;
       if (DB.now() < meta.startAt) { showWait('count'); return; }
-      if (phase === 'idle') startRace();
+      // 출발은 tick이 해요. 여기서 바로 하면, 다시 접속한 학생의 지난 기록(state)이 승인(players)보다 늦게 와서 0점부터 시작해요
       return;
     }
     if (meta.status === 'finished') endRace();
@@ -372,6 +372,7 @@
   }
   const carInfo = i => A.heroMode ? { group: A.hero(i).era, name: A.hero(i).name } : A.CARS[i];
   const runMode = () => !!meta && meta.mode === 'run';
+  const huntMode = () => !!meta && meta.mode === 'hunt'; // 몬스터 사냥
   function openCarView(i) {
     viewCar = i;
     const c = carInfo(i);
@@ -499,7 +500,7 @@
     const t = {
       pending: ['선생님 승인을 기다리고 있어요', '큰 화면에 내 차가 나타나면 승인된 거예요.'],
       ready: ['승인됐어요!', '큰 화면을 보며 출발 신호를 기다려요.'],
-      count: ['곧 출발해요!', runMode() ? '정답이면 장애물을 뛰어넘고, 틀리면 목숨(♥)이 줄어요.' : '정답을 맞히면 앞으로 가고, 아이템을 받아요.']
+      count: ['곧 출발해요!', huntMode() ? '정답을 맞히면 몬스터를 공격해요. 마지막에는 반 전체가 이무기와 싸워요.' : runMode() ? '정답이면 장애물을 뛰어넘고, 틀리면 목숨(♥)이 줄어요.' : '정답을 맞히면 앞으로 가고, 아이템을 받아요.']
     }[kind];
     $('#waitTitle').textContent = t[0];
     $('#waitText').textContent = t[1];
@@ -516,13 +517,18 @@
     me.q = q;
     if (!questions.length) { msg('문제가 없어요', '선생님께 문제 세트를 확인해 달라고 말해 주세요.'); return; }
     show('#sRace');
+    $('#sRace').classList.toggle('hunt', huntMode());
     buildMini();
     listenHits();
     renderItem();
     if (!states[uid]) save();
     if (me.finishedAt) { finished(); return; }
     const open = me.openQ;
-    nextQuestion(open != null && questions[open] ? open : null);
+    if (open != null && questions[open]) nextQuestion(open); else goNext();
+  }
+  // 다음 문제로. 사냥에서는 잡고 있는 몬스터가 없으면 사냥감부터 골라요(이무기 총공격 때는 바로 문제)
+  function goNext() {
+    if (huntMode() && !me.mon && !inFinal(DB.now())) pickPrey(); else nextQuestion();
   }
 
   // 가장 적게 나온 문제부터 냅니다. 나온 횟수(s)를 내 기록에 저장하므로
@@ -559,7 +565,7 @@
   function renderQuestion() {
     const q = cur.q;
     const tried = me.tried || [], miss = me.miss || 0;
-    $('#qType').textContent = (q.type === 'ox' ? 'O/X 문제' : q.type === 'sa' ? '단답형 문제 · 직접 써요' : '4지선다 문제') + (miss ? ' · 다시 도전!' : '');
+    $('#qType').textContent = (huntMode() && stat(cur.i).w && !stat(cur.i).c ? '되살아난 문제 · ' : '') + (q.type === 'ox' ? 'O/X 문제' : q.type === 'sa' ? '단답형 문제 · 직접 써요' : '4지선다 문제') + (miss ? ' · 다시 도전!' : '');
     $('#qText').textContent = q.q;
     // 그림: O/X·단답형은 문제 카드 오른쪽, 4지선다는 선지마다
     const qPic = q.type === 'mc' ? '' : window.PICS.forQuestion(q);
@@ -722,6 +728,7 @@
     const ok = q.type === 'ox' ? v === q.answer : q.type === 'sa' ? G.checkShort(q, v) : Number(v) === q.answer;
     if (q.type === 'sa') btn.readOnly = true;
     const st = stat(cur.i);
+    if (huntMode()) { if (ok) huntRight(btn, st, now); else { st.w++; me.wrong++; huntWrong('아쉬워요!', now); } return; }
     if (ok) {
       st.c++;
       me.openQ = null;
@@ -819,11 +826,114 @@
     stat(cur.i).t++;
     me.openQ = null;
     me.timeouts++;
+    if (huntMode()) { huntWrong('시간이 지났어요', now); return; }
     me.streak = 0;
     save();
     flash('time', '시간이 지났어요', '이 문제는 나중에 다시 나와요');
     phase = 'feedback';
     phaseUntil = now + 700;
+  }
+
+  // ---------- 몬스터 사냥 ----------
+  const PREY = {
+    small: { img: 'dokkaebi', name: '잊힘 도깨비불' }, big: { img: 'eoduksini', name: '어둑시니' }, boss: { img: 'imugi', name: '이무기' }
+  };
+  const TEAM = { blue: '청팀', white: '백팀' };
+  let preyLoaded = false;
+  function loadPrey() { // 기다리는 동안 몬스터 그림을 미리 받아 둬요
+    if (preyLoaded) return;
+    preyLoaded = true;
+    Object.values(PREY).forEach(p => { new Image().src = `img/monsters/${p.img}.webp`; });
+  }
+  const preyImg = k => `<img src="img/monsters/${PREY[k].img}.webp" alt="">`;
+  // 사냥감 고르기: 안 고르면 잠깐 뒤 지난번과 같은 것으로 정해져요
+  let lastPrey = 'small';
+  function pickPrey() {
+    const H = C.hunt;
+    cur = null;
+    phase = 'pick';
+    phaseUntil = DB.now() + H.pickSeconds * 1000;
+    $('#qBar').style.width = '100%';
+    $('#qType').textContent = '사냥감 고르기';
+    $('#qText').textContent = '무엇을 사냥할까요?';
+    $('#qPic').innerHTML = '';
+    $('#qCard').classList.remove('has-pic');
+    const box = $('#answers');
+    box.className = 'answers is-prey';
+    const card = (k, how, pts) => `<button type="button" class="ans prey" data-k="${k}">${preyImg(k)}<b>${PREY[k].name}</b><span>${how}</span><em>${pts}점</em></button>`;
+    box.innerHTML = card('small', '1문제면 잡아요', H.hit) + card('big', `${H.bigHp}문제 연속! 틀리면 달아나요`, H.hit * H.bigHp + H.bigBonus);
+    box.querySelectorAll('.prey').forEach(b => b.addEventListener('click', () => { if (!paused(DB.now())) takePrey(b.dataset.k); }));
+    updateStatus(true);
+  }
+  function takePrey(k) {
+    if (phase !== 'pick') return;
+    lastPrey = k;
+    fxBusyUntil = Date.now() + 400; // 두 번 두드려도 바로 뜬 보기가 눌리지 않게
+    if (!inFinal(DB.now())) me.mon = { k, hp: k === 'big' ? C.hunt.bigHp : 1 };
+    nextQuestion();
+  }
+  function huntRight(btn, st, now) {
+    const q = cur.q, boss = inFinal(now);
+    st.c++;
+    me.correct++;
+    me.openQ = null;
+    me.streak = (me.streak || 0) + 1;
+    const hp = me.mon && me.mon.hp, r = G.huntHit(me, true, boss);
+    me.movedAt = now;
+    me.fx = { type: r.kill ? 'slay' : 'hunt', at: now, k: r.k, pts: r.pts };
+    save();
+    btn.classList.add('right');
+    // 맞힌 용어가 그대로 필살기 이름이 돼요(긴 문장이면 '정답!')
+    const word = q.type === 'ox' ? '' : String(q.type === 'sa' ? q.answer : q.choices[q.answer]);
+    flash('good', word && word.length <= 12 ? word + '!' : '정답!',
+      boss ? '이무기에게 명중!' : r.kill ? `${josa(PREY[r.k].name, '을', '를')} 잡았어요 +${r.pts}점` : `명중! +${r.pts}점, ${hp - 1}번 더 맞혀요`);
+    phase = 'feedback';
+    phaseUntil = now + 1100;
+    updateStatus(true);
+    const mon = $('#haMon');
+    if (mon) mon.animate(r.kill ? [{ transform: 'none', opacity: 1 }, { transform: 'scale(1.25) rotate(8deg)', opacity: 1, offset: .3 }, { transform: 'scale(.2) rotate(40deg)', opacity: 0 }]
+      : [{ transform: 'none', filter: 'brightness(1)' }, { transform: 'translateX(14px)', filter: 'brightness(2.2)' }, { transform: 'translateX(-10px)' }, { transform: 'none', filter: 'brightness(1)' }], { duration: r.kill ? 1200 : 400, easing: 'ease-out' });
+    if ($('#haHero')) $('#haHero').animate([{ transform: 'none' }, { transform: 'translate(45%, -14%)', offset: .3 }, { transform: 'none' }], { duration: 500, easing: 'ease-out' });
+  }
+  // 틀리면 정답을 잠깐 보여 주고 다음 문제로 넘어가요. 이 문제는 나중에 되살아나요(pickQuestion이 덜 맞힌 문제부터 내요)
+  function huntWrong(title, now) {
+    const fled = me.mon && me.mon.k === 'big' && !inFinal(now);
+    G.huntHit(me, false, inFinal(now));
+    me.openQ = null;
+    me.streak = 0;
+    save();
+    const box = $('#answers');
+    box.className = 'answers is-key';
+    box.innerHTML = `<div class="key-card" role="status"><small>${escapeHtml(title)} 정답은</small><b>${escapeHtml(G.conceptCards([cur.q])[0].a)}</b><span>${fled ? '어둑시니가 달아났어요. ' : ''}이 문제는 나중에 되살아나요</span></div>`;
+    phase = 'feedback';
+    phaseUntil = now + C.hunt.answerSeconds * 1000;
+    updateStatus(true);
+  }
+  // 위쪽 사냥 장면: 내 인물의 뒷모습과 지금 몬스터, 체력
+  function buildArena() {
+    const h = A.hero((myP && myP.car) || 0);
+    $('#mini').setAttribute('aria-label', '내 인물이 몬스터와 싸우는 모습');
+    $('#mini').innerHTML = `<img id="haHero" src="img/heroes/${h.id}-back.png" alt=""><div id="haMon"></div><div id="haHp"><b></b><i><u></u></i></div>`;
+  }
+  let arenaKey = '';
+  function renderHunt() {
+    const now = DB.now(), boss = inFinal(now), list = approved(), all = Object.assign({}, states, { [uid]: me });
+    const k = boss ? 'boss' : me.mon ? me.mon.k : '';
+    // 방금 잡은 몬스터는 사라지는 장면이 끝난 뒤에 지워요
+    if (phase !== 'feedback' || boss) {
+      if (arenaKey !== k) { arenaKey = k; $('#haMon').innerHTML = k ? preyImg(k) : ''; $('#haMon').dataset.k = k; }
+    }
+    const b = boss ? G.huntBoss(list, all) : { max: k === 'big' ? C.hunt.bigHp : 1, left: k ? me.mon.hp : 0 };
+    $('#haHp').classList.toggle('hidden', !k);
+    if (k) { $('#haHp b').textContent = PREY[k].name + (boss ? ' (반 전체)' : ''); $('#haHp u').style.width = b.left / b.max * 100 + '%'; }
+    const sc = G.huntScore(list, all);
+    $('#stScene').textContent = boss ? '이무기 총공격! 청팀·백팀이 힘을 합쳐요' : `청팀 ${sc.blue} : ${sc.white} 백팀`;
+    $('#stRank').textContent = me.pos || 0;
+    $('#rankBox > span').textContent = '점';
+    $('#stN').textContent = TEAM[myP.team] || '';
+    $('#rankBox').dataset.team = myP.team || '';
+    const clock = G.raceClock(meta, now);
+    showScene(Math.min(4, Math.floor(clock.elapsed / clock.total * 5)) || 0);
   }
 
   function listenHits() {
@@ -1007,7 +1117,7 @@
     if (me && me.shield) marks.push(`${C.items.shield.icon} ${C.items.shield.name} 있음`);
     if (me && me.ginseng) marks.push(`${C.items.ginseng.icon} ${C.items.ginseng.name} 있음`);
     if (me && me.streak >= 2) marks.push(`🔥 ${me.streak}연속 정답 중`);
-    if (me && inFinal(now)) marks.push('⚡ 역전 구간: 정답 2칸');
+    if (me && inFinal(now) && !huntMode()) marks.push('⚡ 역전 구간: 정답 2칸');
     if (me && now - (me.windAt || 0) < 5000) marks.push('🌬️ 선두 맞바람');
     const text = marks.join(' · ');
     if (text === lastMarks) return;
@@ -1019,6 +1129,7 @@
   let lastStatus = '';
   function updateStatus(force) {
     if (!me) return;
+    if (huntMode()) { renderHunt(); return; }
     const r = myRank();
     renderMini();
     const e = G.era(meta && meta.era);
@@ -1041,12 +1152,15 @@
     }
     lastRank = r.rank;
     $('#stScene').textContent = `지금 지나는 곳: ${e.scenes[G.sceneIndex(me.pos)]} (${me.pos}/${C.finishCells}칸)`;
-    // 배경: 지금 지나는 곳의 단원 장면을 화면 가득(문제 카드는 그 위에)
-    const key = e.id + G.sceneIndex(me.pos);
+    showScene(G.sceneIndex(me.pos));
+  }
+  // 배경: 지금 지나는 곳의 단원 장면을 화면 가득(문제 카드는 그 위에)
+  function showScene(k) {
+    const e = G.era(meta && meta.era), key = e.id + k;
     const bg = $('#stuBg');
     if (bg.dataset.key !== key) {
       bg.dataset.key = key;
-      bg.innerHTML = A.sceneSVG(e.id, G.sceneIndex(me.pos));
+      bg.innerHTML = A.sceneSVG(e.id, k);
       bg.classList.remove('in');
       void bg.offsetWidth;
       bg.classList.add('in');
@@ -1082,6 +1196,7 @@
   const MINI_W = 480, MINI_H = 300;
   let miniGeo = null, miniSig = '';
   function buildMini() {
+    if (huntMode()) { buildArena(); miniGeo = null; return; }
     if (runMode() && window.RUNVIEW) { // 달리기: 내 인물이 달리고, 문제마다 앞에 장애물이 나와요
       $('#mini').setAttribute('aria-label', '내 인물이 달리는 모습');
       RUNVIEW.mini($('#mini'), () => me && { uid, hero: (myP && myP.car) || 0, pos: me.pos || 0, lives: me.lives, fx: me.fx, frozenUntil: me.frozenUntil, waiting: phase === 'question', now: DB.now(), meta });
@@ -1171,9 +1286,9 @@
     $('#coolPop').classList.add('hidden');
     const r = me ? myRank() : null;
     $('#doneCar').innerHTML = A.carSVG((myP && myP.car) || 0);
-    $('#doneTitle').textContent = '레이스 끝!';
+    $('#doneTitle').textContent = !huntMode() ? '레이스 끝!' : G.huntBoss(approved(), states).left ? '사냥 끝!' : '이무기를 물리쳤어요!';
     $('#doneRank').textContent = r && myP && myP.status === 'approved' ? '순위는 큰 화면 시상대에서 확인해요' : '';
-    $('#doneStat').textContent = me ? `정답 ${me.correct}개, 오답 ${me.wrong}개` : '이번 레이스는 끝났어요.';
+    $('#doneStat').textContent = me ? (huntMode() ? `내 점수 ${me.pos || 0}점, 잡은 몬스터 ${me.kills || 0}마리, ` : '') + `정답 ${me.correct}개, 오답 ${me.wrong}개` : '이번 레이스는 끝났어요.';
     show('#sDone');
   }
 
@@ -1218,6 +1333,7 @@
       if (myP.status === 'approved') {
         if ($('#sWait').classList.contains('hidden') || $('#waitCount').classList.contains('hidden')) showWait('count');
         $('#waitCount').textContent = Math.ceil((meta.startAt - now) / 1000);
+        if (huntMode() && myP.team) $('#waitTitle').textContent = `나는 ${TEAM[myP.team]}!`;
       }
       return;
     }
@@ -1237,7 +1353,8 @@
     if (fin !== lastFinal) {
       lastFinal = fin;
       $('#sRace').classList.toggle('final', fin);
-      if (fin && phase !== 'done') itemFx("turbo", `남은 ${C.finalSeconds}초! 정답 하나에 2칸씩 가요${C.hideRankSeconds === C.finalSeconds ? " · 🤫 순위는 이제 비밀" : ""}`, { kind: "boost", title: "⚡ 역전 구간 시작!" });
+      if (fin && huntMode()) itemFx('turbo', '반 전체가 힘을 합쳐 물리쳐요', { kind: 'boost', title: '이무기 총공격!' });
+      else if (fin && phase !== 'done') itemFx("turbo", `남은 ${C.finalSeconds}초! 정답 하나에 2칸씩 가요${C.hideRankSeconds === C.finalSeconds ? " · 🤫 순위는 이제 비밀" : ""}`, { kind: "boost", title: "⚡ 역전 구간 시작!" });
     }
     if (phase === 'done') return;
 
@@ -1271,8 +1388,13 @@
       if (now >= phaseUntil && now >= block) {
         if (me.finishedAt) finished();
         else if (cur && cur.retry) { cur.retry = false; phase = 'question'; renderQuestion(); } // 틀린 문제 다시 풀기
-        else nextQuestion();
+        else goNext();
       }
+      return;
+    }
+    if (phase === 'pick') {
+      $('#qBar').style.width = Math.max(0, (phaseUntil - now) / (C.hunt.pickSeconds * 1000)) * 100 + '%';
+      if (now >= phaseUntil || fin) takePrey(lastPrey);
       return;
     }
     if (phase === 'question' && cur) {

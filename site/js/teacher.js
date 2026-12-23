@@ -7,10 +7,12 @@
 
   let sets = {};
   let pickClass = null, pickSet = null;
-  // 게임 종류: race(레이스) / run(장애물 달리기). 고른 것은 이 노트북에 기억해요
+  // 게임 종류: race(레이스) / run(장애물 달리기) / hunt(몬스터 사냥). 고른 것은 이 노트북에 기억해요
   let pickMode = 'race';
-  try { if (localStorage.getItem('hkr-mode') === 'run') pickMode = 'run'; } catch (e) { /* 무시 */ }
+  try { const v = localStorage.getItem('hkr-mode'); if (v === 'run' || v === 'hunt') pickMode = v; } catch (e) { /* 무시 */ }
   const runMode = () => !!meta && meta.mode === 'run';
+  const huntMode = () => !!meta && meta.mode === 'hunt';
+  const heroMode = () => runMode() || huntMode(); // 탈것 대신 역사 인물이 나오는 게임
   let room = null, meta = null, players = {}, states = {}, questions = [];
   let roomSubs = [];
   let tickTimer = null, finishing = false, lastCount = null, raceBuiltFor = '', lastRankSig = '';
@@ -612,7 +614,7 @@
   function approvedList() {
     return Object.entries(players)
       .filter(([, p]) => p && p.status === 'approved')
-      .map(([uid, p]) => ({ uid, nick: p.nick, car: p.car || 0, no: p.no || null, approvedAt: p.approvedAt || p.joinedAt || 0 }))
+      .map(([uid, p]) => ({ uid, nick: p.nick, car: p.car || 0, no: p.no || null, team: p.team || null, approvedAt: p.approvedAt || p.joinedAt || 0 }))
       .sort((a, b) => a.approvedAt - b.approvedAt);
   }
   // 같은 학생: 출석번호와 닉네임이 같으면 한 사람으로 봐요.
@@ -653,10 +655,10 @@
       if (room) { setLive(null); detachRoom(); localStorage.removeItem('hkr-teacher-room'); show('#vHome'); }
       return;
     }
-    A.heroMode = runMode(); // 달리기 판에서는 탈것 그림 자리에 역사 인물이 나와요
+    A.heroMode = heroMode(); // 달리기·사냥 판에서는 탈것 그림 자리에 역사 인물이 나와요
     setLive(meta.status === 'finished' ? null : room);
     if (meta.status === 'lobby') { renderLobby(); if (currentView() !== '#vLobby') show('#vLobby'); }
-    else if (meta.status === 'racing') { if (currentView() !== '#vRace') { show('#vRace'); buildRace(); } autoApproveReentry(); }
+    else if (meta.status === 'racing') { giveTeams(); if (currentView() !== '#vRace') { show('#vRace'); buildRace(); } autoApproveReentry(); }
     else if (meta.status === 'finished') {
       if (!['#vResults', '#vReview'].includes(currentView())) showFinish();
     }
@@ -689,9 +691,19 @@
     return true;
   }
 
+  // 몬스터 사냥: 출발하면 청팀·백팀으로 나누고, 도중에 들어온 학생은 인원이 적은 팀으로
+  function giveTeams() {
+    if (!huntMode() || meta.status !== 'racing') return false;
+    const t = Object.entries(G.huntTeams(approvedList()));
+    if (!t.length) return false;
+    DB.update(`rooms/${room}`, Object.fromEntries(t.map(([uid, team]) => [`players/${uid}/team`, team]))).catch(denied);
+    return true;
+  }
+
   function onPlayers() {
     if (!meta) return;
     if (autoApproveReentry()) return; // 바뀐 목록이 다시 들어오면 그때 화면을 그려요
+    if (giveTeams()) return;
     if (meta.status === 'lobby') renderLobby();
     if (meta.status === 'racing') { buildRace(); renderPendingPop(); }
     const p = pendingList().length;
@@ -722,6 +734,7 @@
     $('#lbApproveAll').disabled = !pend.length;
     ['#lbPendBtn', '#lbApproveAll'].forEach(s => $(s).classList.toggle('gold', pend.length > 0)); // 기다리는 친구가 있으면 금빛으로
     if (!pend.length) showPendBox(false);
+    $('#lbStart').textContent = huntMode() ? '사냥 시작' : '레이스 시작';
     $('#lbStart').disabled = !ap.length;
   }
 
@@ -754,6 +767,8 @@
     const carry = old.filter(id => players[id].status === 'approved' && states && states[id])
       .sort((a, b) => (states[b].pos || 0) - (states[a].pos || 0))[0];
     if (carry && !(states && states[uid])) upd[`state/${uid}`] = states[carry];
+    const team = old.map(id => players[id].team).find(Boolean);
+    if (team) upd[`players/${uid}/team`] = team; // 다시 들어와도 같은 팀
     old.forEach(id => { upd[`players/${id}`] = null; upd[`state/${id}`] = null; });
     return upd;
   }
@@ -814,7 +829,8 @@
     $('#rcCode2').textContent = room;
     updateMuteBtn();
     renderPendingPop();
-    $('#viewSeg').classList.toggle('hidden', runMode()); // 달리기는 화면 하나
+    $('#viewSeg').classList.toggle('hidden', heroMode()); // 달리기·사냥은 화면 하나
+    $('#vRace').classList.toggle('hunt', huntMode());
     if (key === raceBuiltFor) return;
     const eraChanged = !raceBuiltFor.startsWith(meta.era + '|');
     raceBuiltFor = key;
@@ -972,7 +988,7 @@
   }
   // 중계 감독: 출발은 뒤에서, 그다음엔 메인 카메라와 다른 카메라를 번갈아, 선두가 바뀌면 선두 카메라로
   function directorTick(now) {
-    if (viewMode !== 'live' || runMode() || !meta || meta.status !== 'racing' || !r3 && !director.aerial) return;
+    if (viewMode !== 'live' || heroMode() || !meta || meta.status !== 'racing' || !r3 && !director.aerial) return;
     if (G.raceClock(meta, now).paused) return; // 쿨링 타임에는 쉬어요
     const secret = rankSecret(now);
     if (director.opened !== room && now >= meta.startAt - 3000) { director.opened = room; cutTo('chase'); director.until = meta.startAt + 6000; return; }
@@ -1018,7 +1034,7 @@
     });
   } else $('#rcCaster').classList.add('hidden');
   function casterTick(now) {
-    if (!window.CASTER || !meta || meta.status !== 'racing') return;
+    if (!window.CASTER || !meta || meta.status !== 'racing' || huntMode()) return; // 사냥에는 아직 해설이 없어요
     voiceTip();
     const ap = approvedList();
     if (!ap.length) return;
@@ -1058,14 +1074,15 @@
     if (!Wd || !Ht) return;
     const n = Math.max(approvedList().length, 1), k = Math.min(n, 2); // 2줄로 달려서 탈것을 크게
     const type = trackType();
-    circ.classList.toggle('is-run', runMode());
-    if (runMode()) {
+    circ.classList.toggle('is-run', heroMode());
+    if (runv && runvMode !== meta.mode) { runv.destroy(); runv = null; }
+    if (heroMode()) {
       if (r3) leave3d();
-      if (!runv) runv = RUNVIEW.create(circ);
-      geo = { name: '장애물 달리기' };
+      if (!runv) runv = (huntMode() ? HUNTVIEW : RUNVIEW).create(circ);
+      runvMode = meta.mode;
+      geo = { name: huntMode() ? '몬스터 사냥' : '장애물 달리기' };
       return;
     }
-    if (runv) { runv.destroy(); runv = null; }
     if (is3d()) {
       geo = TRACKS.build(type, Wd, Ht, { x: 0, y: 0, w: Wd, h: Ht }); // 코스 이름(geo.name)과 준비됐다는 표시로 써요
       geo.k = k;
@@ -1144,14 +1161,14 @@
     });
     carLoop = requestAnimationFrame(moveCars);
   }
-  // 장애물 달리기(runner.js): 칸·목숨·효과를 넘겨 주면 그려요
-  let runv = null;
+  // 장애물 달리기(runner.js)·몬스터 사냥(hunter.js): 칸·목숨·팀·효과를 넘겨 주면 그려요
+  let runv = null, runvMode = '';
   function runFrame() {
     const now = DB.now();
     runv.frame(approvedList().map(p => {
       const s = states[p.uid] || {};
-      return { uid: p.uid, nick: p.nick, hero: p.car || 0, pos: s.finishedAt ? C.finishCells : Math.min(s.pos || 0, C.finishCells), lives: s.lives, fx: s.fx, frozenUntil: s.frozenUntil, done: !!s.finishedAt };
-    }), { now, secret: rankSecret(now), meta });
+      return { uid: p.uid, nick: p.nick, hero: p.car || 0, team: p.team, pos: s.finishedAt ? C.finishCells : Math.min(s.pos || 0, C.finishCells), lives: s.lives, fx: s.fx, frozenUntil: s.frozenUntil, done: !!s.finishedAt };
+    }), { now, secret: rankSecret(now), meta, states, boss: finalOn });
   }
   function startCarLoop() { if (!carLoop) carLoop = requestAnimationFrame(moveCars); }
 
@@ -1174,11 +1191,12 @@
     mapae: () => C.items.mapae.icon + ' 마패!',
     smoke: () => C.items.smoke.icon + ' 연기!',
     combo: f => '🔥 ' + (f.n || 2) + '연속!',
+    slay: () => '+' + C.hunt.hit, // 사냥에서는 소리만 나요(글자는 hunter.js가 그려요)
     finish: () => '🏁 완주!'
   };
 
   // 새 아이템은 비슷한 소리를 빌려 써요
-  const FX_SOUND = { yut: 'boost2', warp: 'turbo', ginseng: 'shield', mapae: 'star', smoke: 'ink', combo: 'turbo' };
+  const FX_SOUND = { yut: 'boost2', warp: 'turbo', ginseng: 'shield', mapae: 'star', smoke: 'ink', combo: 'turbo', slay: 'boost1' };
 
   // 쿨링 타임: 큰 화면에 멈춤 안내와 핵심 개념 카드를 띄우고, 음악은 잠시 껐다가 끝나면 다시 틀어요
   let coolOn = false;
@@ -1189,7 +1207,7 @@
       if (coolOn) {
         $('#cbCards').classList.toggle('many', questions.length > 9);
         $('#cbCards').innerHTML = G.conceptCards(questions).map((c, k) => `<li><b>${k + 1}</b><p>${esc(c.q)}</p><strong>${esc(c.a)}</strong></li>`).join('');
-        $('#cbFoot').textContent = `쉬고 나면 남은 ${fmtTime(clock.left)}!${C.finalSeconds ? ` 마지막 ${C.finalSeconds}초는 ⚡ 역전 구간이에요` : ''}`;
+        $('#cbFoot').textContent = `쉬고 나면 남은 ${fmtTime(clock.left)}!${!C.finalSeconds ? '' : huntMode() ? ` 마지막 ${C.finalSeconds}초는 이무기 총공격이에요` : ` 마지막 ${C.finalSeconds}초는 ⚡ 역전 구간이에요`}`;
         SOUND.stopBgm();
         SOUND.play('star');
       } else {
@@ -1309,7 +1327,7 @@
           $('#vRace').classList.toggle('final', fin);
           if (fin) {
             const cd = $('#countdown');
-            cd.innerHTML = `⚡ 역전 구간!<small>남은 ${C.finalSeconds}초, 정답 하나에 2칸${C.hideRankSeconds === C.finalSeconds ? ' · 🤫 순위는 이제 비밀!' : ''}</small>`;
+            cd.innerHTML = huntMode() ? '이무기 총공격!<small>청팀·백팀이 힘을 합쳐요</small>' : `⚡ 역전 구간!<small>남은 ${C.finalSeconds}초, 정답 하나에 2칸${C.hideRankSeconds === C.finalSeconds ? ' · 🤫 순위는 이제 비밀!' : ''}</small>`;
             cd.className = 'countdown final-cd';
             setTimeout(() => cd.classList.add('hidden'), 2200);
             SOUND.play('go');
@@ -1335,14 +1353,15 @@
       casterTick(now);
       const ap = approvedList();
       const allDone = ap.length > 0 && ap.every(p => states[p.uid] && states[p.uid].finishedAt);
-      if (now >= meta.endAt || (now > meta.startAt && allDone)) finishRace();
+      const slain = huntMode() && finalOn && !G.huntBoss(ap, states).left; // 이무기를 잡으면 바로 끝나요
+      if (now >= meta.endAt || (now > meta.startAt && allDone) || slain) finishRace();
     }
   }
 
   async function finishRace() {
     if (finishing || !meta || meta.status !== 'racing') return;
     finishing = true;
-    if (window.CASTER) { const ap = approvedList(); CASTER.end(ap.length > 0 && ap.every(p => states[p.uid] && states[p.uid].finishedAt), rankSecret(DB.now())); }
+    if (window.CASTER && !huntMode()) { const ap = approvedList(); CASTER.end(ap.length > 0 && ap.every(p => states[p.uid] && states[p.uid].finishedAt), rankSecret(DB.now())); }
     SOUND.stopBgm();
     SOUND.play('end');
     await DB.update(`rooms/${room}/meta`, { status: 'finished', endedAt: DB.now() });
@@ -1389,7 +1408,7 @@
   }
 
   $('#rcStop').addEventListener('click', () => {
-    if (confirm('지금 레이스를 끝내고 결과를 볼까요?')) finishRace();
+    if (confirm('지금 게임을 끝내고 결과를 볼까요?')) finishRace();
   });
   function updateMuteBtn() { const t = SOUND.isMuted() ? '소리 켜기' : '소리 끄기'; $('#rcMute').textContent = t; $('#lbMute').textContent = t; }
   $('#rcMute').addEventListener('click', () => { SOUND.toggle(); updateMuteBtn(); renderMusicPop(); });
@@ -1465,13 +1484,13 @@
     show('#vRace');
     const cd = $('#countdown');
     cd.className = 'countdown';
-    cd.textContent = '경기 끝!';
+    cd.textContent = !huntMode() ? '경기 끝!' : G.huntBoss(approvedList(), states).left ? '사냥 끝!' : '이무기를 물리쳤어요!';
     cd.classList.remove('hidden');
     cd.classList.add('go');
     setTimeout(() => {
       cd.classList.add('hidden');
       if (meta && meta.status === 'finished') { renderResults(); show('#vResults'); }
-    }, 1600);
+    }, huntMode() ? 2600 : 1600);
   }
 
   // 시상대: 3등 → 2등 → 1등 순서로 한 명씩 올라와요(초). 1등이 올라오면 폭죽이 터지고 전체 순위가 나와요
@@ -1568,6 +1587,13 @@
   function renderResults() {
     $('#rsClass').textContent = meta.classNo + '반';
     const ranked = G.ranking(approvedList(), states);
+    $('#rsHead').textContent = huntMode() ? '사냥 결과' : '레이스 결과';
+    $('#huntResult').classList.toggle('hidden', !huntMode());
+    if (huntMode()) {
+      const sc = G.huntScore(approvedList(), states), boss = G.huntBoss(approvedList(), states);
+      const kills = ranked.reduce((n, r) => n + ((states[r.uid] || {}).kills || 0), 0);
+      $('#huntResult').innerHTML = `<p class="${sc.blue >= sc.white ? 'win' : ''} blue">청팀 <b>${sc.blue}</b></p><p class="mid">${sc.blue === sc.white ? '무승부!' : (sc.blue > sc.white ? '청팀' : '백팀') + ' 승리!'}<small>${boss.left ? `이무기 체력이 ${boss.left}만큼 남았어요` : '모두 함께 이무기를 물리쳤어요'} · 잡은 몬스터 ${kills}마리</small></p><p class="${sc.white >= sc.blue ? 'win' : ''} white"><b>${sc.white}</b> 백팀</p>`;
+    }
     const order = [1, 0, 2]; // 2위, 1위, 3위 순서로 놓기
     $('#podium').innerHTML = order.map(i => {
       const r = ranked[i];
@@ -1584,7 +1610,7 @@
         <span class="ar-rank">${r.rank}위</span>
         <span class="ar-car">${r.no ? `<b class="car-no">${r.no}</b>` : ""}${A.carSVG(r.car)}</span>
         <span class="ar-nick">${esc(r.nick)}</span>
-        <span class="ar-pos">${r.finishedAt ? '완주' : r.pos + '칸'}</span>
+        <span class="ar-pos">${r.finishedAt ? '완주' : r.pos + (huntMode() ? '점' : '칸')}</span>
       </li>`).join('') || '<li>참여한 학생이 없어요.</li>';
     $('#resultsScroll').style.setProperty('--all', REVEAL_AT[1] + 1.6 + 's');
     $('#resultsScroll').scrollTop = 0;

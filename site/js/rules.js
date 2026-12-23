@@ -103,7 +103,7 @@
   // 학생이 크게 보기에서 친구를 고르면 그 친구에게 날아가요(play.js)
   // 순위를 비밀로 하는 때(끝나기 hideRankSeconds초 전부터). 큰 화면과 학생 화면이 함께 써요
   function rankSecret(meta, now) {
-    if (!C.hideRankSeconds || !meta || meta.status !== 'racing' || !meta.startAt || now < meta.startAt) return false;
+    if (!C.hideRankSeconds || !meta || meta.mode === 'hunt' || meta.status !== 'racing' || !meta.startAt || now < meta.startAt) return false;
     return raceClock(meta, now).left <= C.hideRankSeconds * 1000;
   }
 
@@ -163,6 +163,59 @@
     if (q.type === 'ox') return q.answer;
     if (q.type === 'sa') return q.answer;
     return '①②③④'[q.answer] + ' ' + q.choices[q.answer];
+  }
+
+  // ---------- 몬스터 사냥 ----------
+  // 학생 기록: pos 점수, dmg 이무기에게 준 피해(정답 수), kills 잡은 몬스터 수, mon 지금 사냥감 { k: 'small'|'big', hp }
+  // 정답·오답 하나를 기록에 반영하고, 무슨 일이 있었는지 돌려줘요
+  function huntHit(s, ok, boss) {
+    const H = C.hunt, k = boss ? 'boss' : (s.mon && s.mon.k) || 'small';
+    if (boss) s.mon = null;
+    if (!ok) { // 큰 몬스터는 틀리면 달아나요
+      s.mon = null;
+      return { k, pts: 0, kill: false };
+    }
+    if (boss) { s.dmg = (s.dmg || 0) + 1; s.pos = (s.pos || 0) + H.hit; return { k, pts: H.hit, kill: false }; }
+    const hp = ((s.mon && s.mon.hp) || 1) - 1, kill = hp <= 0;
+    const pts = H.hit + (kill && k === 'big' ? H.bigBonus : 0);
+    s.pos = (s.pos || 0) + pts;
+    if (kill) s.kills = (s.kills || 0) + 1;
+    s.mon = kill ? null : { k, hp };
+    return { k, pts, kill };
+  }
+  // 팀 점수: 사냥으로 얻은 점수만(이무기 점수는 반 전체의 것). 인원이 다르면 많은 팀에 맞춰 적은 팀을 올려 줘요
+  function huntScore(players, states) {
+    const sum = { blue: 0, white: 0 }, n = { blue: 0, white: 0 };
+    players.forEach(p => {
+      if (!(p.team in sum)) return;
+      const s = (states && states[p.uid]) || {};
+      n[p.team]++;
+      sum[p.team] += (s.pos || 0) - (s.dmg || 0) * C.hunt.hit;
+    });
+    const most = Math.max(n.blue, n.white), fit = t => (n[t] ? Math.round(sum[t] * most / n[t]) : 0);
+    return { blue: fit('blue'), white: fit('white') };
+  }
+  // 이무기 체력: 문제를 하나라도 푼 학생 수에 맞춰요(들어와만 있는 학생 때문에 못 잡지 않게)
+  function huntBoss(players, states) {
+    let active = 0, dmg = 0;
+    players.forEach(p => {
+      const s = (states && states[p.uid]) || {};
+      if ((s.correct || 0) + (s.wrong || 0) + (s.timeouts || 0)) active++;
+      dmg += s.dmg || 0;
+    });
+    const max = Math.max(1, active) * C.hunt.bossHpPer;
+    return { max, left: Math.max(0, max - dmg) };
+  }
+  // 팀이 없는 학생을 섞어서 인원이 적은 팀부터 채워요. { uid: 'blue'|'white' }
+  function huntTeams(players) {
+    const n = { blue: 0, white: 0 }, out = {};
+    players.forEach(p => { if (p.team in n) n[p.team]++; });
+    shuffle(players.filter(p => !(p.team in n))).forEach(p => {
+      const t = n.blue === n.white ? (Math.random() < 0.5 ? 'blue' : 'white') : n.blue < n.white ? 'blue' : 'white';
+      n[t]++;
+      out[p.uid] = t;
+    });
+    return out;
   }
 
   // ---------- 단답형 채점 ----------
@@ -293,7 +346,7 @@
     bannedWordIn, normalizeNick,
     ITEMS, ERAS, era, shuffle, nextOrder, rollGoodItem, rollBadItem, rollYut, comboBonus, ranking, attackTarget,
     accuracy, sceneIndex, raceClock, rankSecret, conceptCards, questionStats, answerText, TEMPLATE, parseSheet, validateRow,
-    cleanQuestion, SAMPLE_7B, checkShort, choHint,
+    cleanQuestion, SAMPLE_7B, checkShort, choHint, huntHit, huntScore, huntBoss, huntTeams,
     timeLimit: q => (q.type === 'ox' ? C.timeLimit.ox : q.type === 'sa' ? (C.timeLimit.sa || 40) : C.timeLimit.mc) * 1000
   };
 })();
