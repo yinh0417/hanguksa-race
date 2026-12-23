@@ -725,6 +725,7 @@
     const qrEl = $('#lbQR');
     if (qrEl.dataset.code !== room) { renderQR(qrEl, playUrl(room), 8); qrEl.dataset.code = room; }
     const ap = approvedList();
+    $('#lbPick').textContent = heroMode() ? '인물' : '탈것';
     $('#lbCount').textContent = ap.length;
     const dup = dupNumbers();
     LOBBY.render(ap, { esc, dup: no => dupFlag(no, dup) });
