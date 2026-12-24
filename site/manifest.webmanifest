@@ -1,7 +1,7 @@
 {
   "id": "./play.html",
-  "name": "한국사 복습 퀴즈 레이스",
-  "short_name": "한국사 레이스",
+  "name": "한국사 복습 퀴즈 게임",
+  "short_name": "한국사 게임",
   "description": "아이콘을 누르면 지금 열린 게임으로 바로 들어가요",
   "start_url": "./play.html",
   "scope": "./",
