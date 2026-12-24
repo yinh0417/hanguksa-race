@@ -636,6 +636,7 @@ body.phone { background: var(--cheong-deep); }
 .hm-p.blue span { background: #0a5fd6; color: #fff; }
 .hm-m span { background: rgba(16,16,24,.82); color: #ffe08a; }
 .hm-m img { width: 84px; height: 84px; object-fit: contain; filter: drop-shadow(0 8px 5px rgba(0,0,0,.4)); }
+.hm-m.big span { background: #a81e1e; color: #fff; }
 .hm-m.big img { width: 138px; height: 138px; }
 /* 시대의 문: 잠겨 있을 때는 어둡게, 열리면 빛나요 */
 .hm-gate { position: absolute; left: 0; top: 0; width: 128px; text-align: center; z-index: 1; }
@@ -651,6 +652,7 @@ body.phone { background: var(--cheong-deep); }
 .hm-dots i { width: 18px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.28); }
 .hm-dots .done { background: #ffd640; }
 .hm-dots .now { background: #fff; }
+.hm-dots .won { position: relative; } .hm-dots .won::after { content: '★'; position: absolute; left: 50%; top: 50%; translate: -50% -54%; font: 15px/1 sans-serif; color: #ffd640; -webkit-text-stroke: 3px #3a2500; paint-order: stroke fill; }
 .hm-stick { position: absolute; left: -48px; top: -48px; width: 96px; height: 96px; border-radius: 50%; background: rgba(255,255,255,.28); border: 2px solid rgba(255,255,255,.7); pointer-events: none; }
 .hm-stick i { position: absolute; left: 24px; top: 24px; width: 44px; height: 44px; border-radius: 50%; background: #fff; }
 .hm-tip { position: absolute; left: 50%; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 100px); transform: translateX(-50%); margin: 0; padding: 9px 16px; border-radius: 999px; background: rgba(16,16,24,.8); color: #fff; font: 600 15px/1.3 var(--font-body); white-space: nowrap; pointer-events: none; }
@@ -661,6 +663,135 @@ body.phone { background: var(--cheong-deep); }
 #sRace.on-map .hud { z-index: 3; pointer-events: none; }
 #sRace.on-map .mini, #sRace.on-map .st-scene { display: none; }
 #sRace.on-map .qtime, #sRace.on-map .qcard, #sRace.on-map .answers, #sRace.on-map .item-slot { visibility: hidden; }
+
+/* 사냥 전투 효과(세로·가로 모두) */
+.hunt .mini { overflow: hidden; }
+.ha-cut { position: absolute; pointer-events: none; }
+.ha-cut svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 10px #56c3ff); }
+.ha-cut path { fill: #eefaff; } .ha-cut path + path { fill: #9ddcff; }
+.ha-cut.kill svg { filter: drop-shadow(0 0 12px #ff9d2e); }
+.ha-cut.kill path { fill: #fff6dd; } .ha-cut.kill path + path { fill: #ffd36a; }
+.ha-ember { display: none; }
+/* 레벨 이름표, 칭호마다 다른 인물의 빛깔, 필살기 띠, 레벨 업, 반격 */
+.mini { --aura: rgba(110,200,255,.9); } .mini[data-tier="1"] { --aura: #4fe3b0; } .mini[data-tier="2"] { --aura: #5b8cff; } .mini[data-tier="3"] { --aura: #c07bff; } .mini[data-tier="4"] { --aura: #ff5d5d; } .mini.ready { --aura: #ffd640; }
+#haHero { filter: drop-shadow(0 0 5px var(--aura)); }
+#haMe { position: absolute; left: 3%; bottom: 4px; padding: 2px 8px 4px; border-radius: 7px; color: #fff; background: rgba(12,16,28,.82); font: 700 12px/1.3 var(--font-body); white-space: nowrap; }
+#haMe i { display: block; height: 4px; margin-top: 2px; border-radius: 2px; background: #4a5066; overflow: hidden; }
+#haMe u { display: block; height: 100%; background: #7fd4ff; transition: width .4s; }
+.ha-cutin { position: absolute; z-index: 3; left: 0; right: 0; top: 14%; height: 72%; overflow: hidden; background: linear-gradient(100deg, #1b0d3f, #5a1fb0 45%, #ff9d2e); border-block: 3px solid #ffd36a; }
+.ha-cutin > img { position: absolute; left: 10%; top: -30%; height: 155%; filter: drop-shadow(0 0 14px #ffd36a); }
+.ha-cutin b { position: absolute; right: 4%; top: 50%; translate: 0 -50%; display: flex; align-items: center; gap: 6px; white-space: nowrap; font: 800 clamp(19px, 5.4vmin, 60px)/1.15 var(--font-body); color: #fff; -webkit-text-stroke: 7px #4a1200; paint-order: stroke fill; }
+.ha-cutin b img { height: 3.1em; filter: drop-shadow(0 0 10px #ffd36a); } .ha-cutin small { display: block; font-size: .72em; color: #ffd36a; }
+.ha-beam { position: absolute; left: 5%; bottom: 0; width: 28%; height: 100%; transform-origin: 50% 100%; background: linear-gradient(90deg, transparent, rgba(255,226,130,.85) 35%, #fff 50%, rgba(255,226,130,.85) 65%, transparent); }
+.ha-up { position: absolute; z-index: 4; left: 4%; top: 6%; display: grid; justify-items: center; padding: 5px 14px 6px; border-radius: 10px; background: #ffd36a; color: #3a2100; font-family: var(--font-body); white-space: nowrap; }
+.ha-up b { font-size: 18px; line-height: 1.2; font-weight: 800; } .ha-up span { font-size: 14px; font-weight: 700; }
+.ha-up.ha-chief { left: auto; right: 3%; top: auto; bottom: 4px; background: #a81e1e; color: #fff; }
+.ha-hurt { position: absolute; inset: 0; box-shadow: inset 0 0 50px 8px rgba(255,30,30,.7); }
+.hm-turn { position: absolute; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 58px); transform: translateX(-50%); margin: 0; padding: 7px 14px; border-radius: 999px; background: rgba(16,16,24,.72); color: #fff; font: 600 14px/1.3 var(--font-body); white-space: nowrap; pointer-events: none; }
+
+/* ===== 몬스터 사냥: 휴대폰을 옆으로 돌리면 넓은 전투 화면. 문제 창 없이 시대 배경 위에서 싸우고, 보기가 기술 단추가 돼요 ===== */
+@media (orientation: landscape) and (min-width: 560px) {
+  #sRace.hunt { --l: max(16px, env(safe-area-inset-left)); --r: max(16px, env(safe-area-inset-right)); --gold: #ffd36a; --qi: #7fd4ff;
+    max-width: none; height: 100dvh; min-height: 0; overflow: hidden; gap: 0; padding: max(8px, env(safe-area-inset-top)) var(--r) max(12px, env(safe-area-inset-bottom)) var(--l); }
+  #sRace.hunt .stu-bg::after { background: radial-gradient(60% 70% at 72% 42%, rgba(70,130,255,.12), transparent 70%), linear-gradient(180deg, rgba(8,14,46,.8), rgba(14,22,66,.42) 46%, rgba(4,6,20,.88)); }
+  /* 왼쪽 위: 시간과 내 점수, 그 아래 팀 점수 */
+  #sRace.hunt .hud { position: static; display: block; }
+  #sRace.hunt .st-time { position: absolute; z-index: 4; left: var(--l); top: max(8px, env(safe-area-inset-top)); }
+  #sRace.hunt .rank-box { position: absolute; z-index: 4; left: calc(var(--l) + 76px); top: max(8px, env(safe-area-inset-top)); }
+  #sRace.hunt .st-scene, #sRace.hunt .item-slot { position: absolute; z-index: 4; left: calc(var(--l) + 2px); top: calc(max(8px, env(safe-area-inset-top)) + 46px); margin: 0; text-align: left; font-size: 14px; max-width: 168px; word-break: keep-all; text-shadow: 0 1px 4px #000; }
+  #sRace.hunt .item-slot { top: calc(max(8px, env(safe-area-inset-top)) + 86px); }
+  #sRace.hunt .shield-mark { padding: 3px 9px; font-size: 13px; }
+  /* 싸움터: 화면 가득 */
+  #sRace.hunt .mini { position: fixed; inset: 0; z-index: 0; width: auto; height: auto; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: hidden; }
+  #sRace.hunt #haHero { left: 13%; bottom: 23%; height: 44%; max-height: 420px; filter: drop-shadow(0 0 10px var(--aura)) drop-shadow(0 8px 5px rgba(0,0,0,.6)); }
+  #sRace.hunt #haMon { right: 13%; bottom: 25%; height: 40%; max-height: 420px; }
+  #sRace.hunt #haMon[data-k="big"] { right: 11%; height: 54%; max-height: 560px; }
+  #sRace.hunt #haMon[data-k="boss"] { right: 8%; bottom: 22%; height: 62%; max-height: 640px; }
+  #sRace.hunt #haMon::before { content: ''; position: absolute; left: -10%; right: -10%; bottom: -6%; height: 26%; border-radius: 50%; border: 2px solid rgba(255,150,70,.8); box-shadow: 0 0 24px 5px rgba(255,120,50,.5), inset 0 0 24px 7px rgba(255,120,50,.4); }
+  #sRace.hunt #haMon:empty::before { display: none; }
+  #sRace.hunt #haMon img { position: relative; transform-origin: 50% 100%; filter: drop-shadow(0 0 14px rgba(255,120,50,.7)) drop-shadow(0 8px 6px rgba(0,0,0,.6)); }
+  #sRace.hunt #haHp { left: auto; right: var(--r); top: max(8px, env(safe-area-inset-top)); transform: none; width: 172px; min-width: 0; padding: 0; background: none; text-align: right; font-size: 15px; text-shadow: 0 1px 4px #000; }
+  #sRace.hunt #haHp i { height: 10px; border-radius: 2px; transform: skewX(-24deg); border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.6); }
+  #sRace.hunt #haHp u { background: linear-gradient(90deg, #ff3f3f, #ffa13d); }
+  #sRace.hunt .ha-ember { display: block; }
+  #sRace.hunt #haMe { left: 11%; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 68px); }
+  #sRace.hunt .ha-cutin { top: 27%; height: 44%; } #sRace.hunt .ha-cutin b { font-size: clamp(26px, 8.6vmin, 72px); right: 6%; }
+  #sRace.hunt .ha-up.ha-chief { left: auto; right: 12%; top: 30%; bottom: auto; }
+  #sRace.hunt .ha-beam { left: 10%; bottom: 20%; height: 80%; width: 20%; }
+  #sRace.hunt .ha-up { left: 9%; top: 47%; }
+  .ha-ember i { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #ffb765; box-shadow: 0 0 8px 2px rgba(255,140,60,.8); opacity: 0; animation: ha-ember 3.6s linear infinite; }
+  .ha-ember i:nth-child(1) { left: 56%; bottom: 22%; } .ha-ember i:nth-child(2) { left: 64%; bottom: 30%; animation-delay: -.5s; } .ha-ember i:nth-child(3) { left: 71%; bottom: 20%; animation-delay: -1s; } .ha-ember i:nth-child(4) { left: 78%; bottom: 34%; animation-delay: -1.5s; }
+  .ha-ember i:nth-child(5) { left: 86%; bottom: 24%; animation-delay: -2s; } .ha-ember i:nth-child(6) { left: 92%; bottom: 30%; animation-delay: -2.5s; } .ha-ember i:nth-child(7) { left: 60%; bottom: 36%; animation-delay: -3s; } .ha-ember i:nth-child(8) { left: 82%; bottom: 18%; animation-delay: -3.3s; }
+  /* 문제: 가운데 위 푸른 띠 */
+  #sRace.hunt .qcard { order: 1; z-index: 3; align-self: center; width: min(640px, 100% - 400px); padding: 6px 18px 9px; border-radius: 0; text-align: center; color: #fff; backdrop-filter: none;
+    background: linear-gradient(90deg, rgba(6,12,40,.3), rgba(6,12,40,.88) 14%, rgba(6,12,40,.88) 86%, rgba(6,12,40,.3)); border-top: 1.5px solid var(--qi); }
+  #sRace.hunt .q-type { margin: 0 0 1px; font-size: 12px; color: #bfe6ff; }
+  #sRace.hunt .q-text { font-size: clamp(18px, 5.2vh, 30px); font-weight: 700; line-height: 1.32; }
+  #sRace.hunt .qcard.has-pic { grid-template-columns: 1fr 60px; }
+  #sRace.hunt .qcard.has-pic .q-pic { width: 60px; height: 60px; border-radius: 8px; }
+  #sRace.hunt .qtime { order: 2; z-index: 3; align-self: center; width: min(640px, 100% - 400px); height: 4px; border-radius: 0; background: rgba(255,255,255,.18); }
+  #sRace.hunt .qtime span:not(.hurry) { background: var(--gold); }
+  /* 보기: 아래에 나란한 기술 단추 */
+  #sRace.hunt .answers { order: 3; z-index: 3; flex: none; min-height: 0; max-height: none; gap: 10px; }
+  #sRace.hunt .answers.is-mc, #sRace.hunt .answers.is-ox { margin-top: auto; }
+  #sRace.hunt .answers.is-mc { grid-template-columns: repeat(4, 1fr); grid-auto-rows: minmax(62px, auto); }
+  #sRace.hunt .answers.is-ox { justify-self: center; align-self: center; width: min(560px, 72%); }
+  #sRace.hunt .answers .ans { min-height: 62px; padding: 6px 12px; border: 1.5px solid rgba(127,212,255,.75); border-radius: 4px 16px; color: #fff; font: 700 clamp(16px, 4.6vh, 26px)/1.25 var(--font-body); backdrop-filter: none;
+    background: linear-gradient(160deg, rgba(28,60,130,.94), rgba(8,14,44,.96)); box-shadow: inset 0 0 16px rgba(90,170,255,.32), 0 4px 12px rgba(0,0,0,.5); }
+  #sRace.hunt .answers .ans.mc { gap: 9px; }
+  #sRace.hunt .answers .ans.mc b { width: 26px; height: 26px; font-size: 15px; color: #fff !important; background: rgba(127,212,255,.22) !important; box-shadow: inset 0 0 0 1.5px var(--qi); }
+  #sRace.hunt .ch-pic { display: none; } /* 네 단추를 한 줄에 놓으면 그림 자리가 없어요 */
+  #sRace.hunt .answers .ans.ox-o, #sRace.hunt .answers .ans.ox-x { font-size: 44px; line-height: 1; }
+  #sRace.hunt .answers .ans.ox-o { color: #8fd0ff; } #sRace.hunt .answers .ans.ox-x { color: #ff9d94; }
+  #sRace.hunt .answers .ans.right { color: #fff; border-color: var(--gold); background: linear-gradient(160deg, #d58a14, #6b3300); box-shadow: 0 0 24px 5px rgba(255,190,70,.8); }
+  /* 단답형: 자판이 아래 절반을 가리니 문제 바로 밑에 한 줄로 */
+  #sRace.hunt .answers.is-sa { align-self: center; margin-top: 8px; width: min(640px, 100% - 32px); }
+  #sRace.hunt .sa-form { grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; }
+  #sRace.hunt .sa-hint { padding: 5px 10px; font-size: 14px; background: rgba(8,14,44,.92); }
+  #sRace.hunt .sa-input { min-width: 0; height: 46px; padding: 0 10px; font-size: 20px; border-radius: 4px 14px; color: #fff; background: rgba(8,14,44,.94); box-shadow: inset 0 0 0 1.5px var(--qi); }
+  #sRace.hunt .sa-input.right { background: #7a4300; box-shadow: inset 0 0 0 2px var(--gold); }
+  #sRace.hunt .answers .ans.sa-submit { min-height: 46px; padding: 0 20px; border: 0; color: #3a2100; background: var(--gold); box-shadow: none; }
+  /* 오답일 때 보여 주는 정답 */
+  #sRace.hunt .answers.is-key { align-self: center; margin: auto 0; width: min(460px, 60%); }
+  #sRace.hunt .key-card { padding: 14px 18px; gap: 4px; border-radius: 4px 20px; color: #fff; background: rgba(8,14,44,.94); box-shadow: inset 0 0 0 1.5px var(--qi), 0 8px 24px rgba(0,0,0,.5); }
+  #sRace.hunt .key-card small, #sRace.hunt .key-card span { color: #cfe3ff; font-size: 14px; }
+  #sRace.hunt .key-card b { color: var(--gold); }
+  /* 정답 알림: 맞힌 낱말이 기술 이름처럼 크게 */
+  #sRace.hunt .flash { top: 34%; left: 40%; width: max-content; max-width: 60%; padding: 0; background: none !important; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  #sRace.hunt .flash b { font-size: clamp(30px, 10vh, 60px); font-weight: 800; line-height: 1.15; color: var(--gold); -webkit-text-stroke: 7px #4a2000; paint-order: stroke fill; text-shadow: 0 0 20px #ff9d2e; }
+  #sRace.hunt .flash span { font-size: 17px; font-weight: 700; color: #fff; -webkit-text-stroke: 4px #10131f; paint-order: stroke fill; }
+  #sRace.hunt .flash { z-index: 38; } /* 쿨링 화면(39) 아래로 */
+  #sRace.hunt:has(.is-sa) .flash { top: 48%; }
+  #sRace.hunt:has(.is-sa) .st-scene, #sRace.hunt:has(.is-sa) .item-slot { visibility: hidden; } /* 답 쓰는 줄과 겹치지 않게 */
+  /* 탐험 지도: 목표는 위 가운데, 조이스틱 자리는 왼쪽 아래 */
+  #sRace.hunt .hm-top { bottom: auto; top: max(8px, env(safe-area-inset-top)); grid-template-columns: auto auto; column-gap: 12px; align-items: center; min-width: 0; max-width: calc(100% - 420px); padding: 6px 16px 8px; }
+  #sRace.hunt .hm-era { font-size: 17px; white-space: nowrap; } #sRace.hunt .hm-dots i { width: 13px; } #sRace.hunt .hm-goal { grid-column: 1 / -1; font-size: 14px; }
+  #sRace.hunt .hm-tip { bottom: max(16px, env(safe-area-inset-bottom)); }
+  #sRace.hunt .hm-turn { display: none; }
+  #sRace.hunt .hm-card { top: 76px; width: min(400px, 60%); padding: 10px 18px 12px; gap: 2px; }
+  #sRace.hunt .hm-stick.hidden { display: block !important; opacity: .55; transform: translate(calc(var(--l) + 74px), calc(100dvh - 78px)); }
+  body:has(#sRace.hunt:not(.hidden)) .maker { display: none; }
+}
+/* 작은 휴대폰: 왼쪽 위를 세로로 쌓아 문제 띠를 넓혀요 */
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 780px) {
+  #sRace.hunt .rank-box { left: var(--l); top: calc(max(8px, env(safe-area-inset-top)) + 40px); padding: 2px 10px; }
+  #sRace.hunt .rank-box b { font-size: 21px; }
+  #sRace.hunt .st-scene { top: calc(max(8px, env(safe-area-inset-top)) + 80px); max-width: 122px; font-size: 13px; }
+  #sRace.hunt .item-slot { top: calc(max(8px, env(safe-area-inset-top)) + 118px); }
+  #sRace.hunt .qcard, #sRace.hunt .qtime { width: calc(100% - 290px); }
+  #sRace.hunt .qcard.has-pic { display: block; } #sRace.hunt .qcard.has-pic .q-pic { display: none; }
+  #sRace.hunt #haHp { width: 130px; font-size: 14px; }
+  #sRace.hunt .hm-top { max-width: calc(100% - 290px); }
+}
+/* 옆으로 돌린 휴대폰의 기다리기·끝·쿨링 화면: 한 화면에 들어오게 */
+@media (orientation: landscape) and (max-height: 500px) {
+  .wait, .done { gap: 4px; } .wait-car { width: 104px; } .wait h2, .done h2 { font-size: 24px; } .wait-count { font-size: 60px; } .wait-nick { font-size: 18px; }
+  .done-rank { font-size: 17px; } .done-stat, .wait-text { font-size: 15px; }
+  .cool-pop { padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: 8px; } .cp-head { margin-bottom: 6px; } .cp-head i { width: 46px; height: 46px; font-size: 22px; }
+  .cp-cards { grid-template-columns: 1fr 1fr; gap: 6px; } .cp-cards li { padding: 7px 10px 7px 42px; } .cp-cards li::before { top: 8px; } .cp-cards p { margin: 0 0 1px; font-size: 13px; line-height: 1.35; } .cp-cards strong { font-size: 16px; }
+}
+.wait-text, .done-stat { word-break: keep-all; text-wrap: balance; }
+@keyframes ha-ember { 20% { opacity: 1; } to { transform: translate(18px, -160px); opacity: 0; } }
 
 /* 끝 화면: 낱말 중간에서 줄이 바뀌지 않게 */
 .done { word-break: keep-all; }

@@ -40,7 +40,8 @@ window.APP_CONFIG = {
   autoItemSeconds: 0,     // 받은 아이템을 누르지 않으면 이 시간(초) 뒤 저절로 써요. 0이면 저절로 쓰지 않아요(학생이 골라서 써요)
   // 몬스터 사냥: hit 정답 하나 점수, bigHp·bigBonus 큰 몬스터가 버티는 문제 수와 잡았을 때 덤, bossHpPer 이무기 체력(푼 학생 1명마다 정답 몇 개),
   //   answerSeconds 틀렸을 때 정답을 보여 주는 시간, gateKills 다음 시대로 가는 문이 열리려면 잡아야 하는 몬스터 수. 이무기는 finalSeconds 구간에 나와요
-  hunt: { hit: 10, bigHp: 3, bigBonus: 20, bossHpPer: 4, answerSeconds: 3, gateKills: 1 },
+  //   specialEvery 연속 정답이 이만큼 쌓일 때마다 필살기(점수와 피해 2배)
+  hunt: { hit: 10, bigHp: 3, bigBonus: 20, bossHpPer: 5, answerSeconds: 3, gateKills: 1, specialEvery: 3 },
   maxNick: 10,           // 닉네임 최대 글자 수(바꾸면 firebase-rules.json의 닉네임 길이 규칙도 함께)
 
   // ⑤ 닉네임 금칙어: 기본 목록에 더해 막고 싶은 말을 여기에 따옴표로 적어 넣으세요. 예: ["바보", "멍청이"]

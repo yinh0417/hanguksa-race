@@ -499,7 +499,7 @@
     $('#waitNick').textContent = myP.nick;
     const t = {
       pending: ['선생님 승인을 기다리고 있어요', '큰 화면에 내 차가 나타나면 승인된 거예요.'],
-      ready: ['승인됐어요!', '큰 화면을 보며 출발 신호를 기다려요.'],
+      ready: ['승인됐어요!', huntMode() ? '휴대폰을 옆으로 돌리면 넓은 화면으로 사냥할 수 있어요. 안 돌아가면 화면 회전 잠금을 풀어 주세요.' : '큰 화면을 보며 출발 신호를 기다려요.'],
       count: ['곧 출발해요!', huntMode() ? '선사 시대부터 걸어서 탐험해요. 몬스터를 만나 문제를 맞히면 다음 시대로 가는 문이 열려요.' : runMode() ? '정답이면 장애물을 뛰어넘고, 틀리면 목숨(♥)이 줄어요.' : '정답을 맞히면 앞으로 가고, 아이템을 받아요.']
     }[kind];
     $('#waitTitle').textContent = t[0];
@@ -678,9 +678,10 @@
     clearTimeout(fxTimer);
     fxTimer = setTimeout(() => pop.classList.add('hidden'), FX_SHOW);
     fxBusyUntil = Date.now() + FX_SHOW + FX_GRACE;
-    // 휴대폰 진동(화면을 한 번이라도 누른 뒤에만 브라우저가 허락해요)
-    if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(kind === 'throw' ? [40, 30, 40] : 60);
+    buzz(kind === 'throw' ? [40, 30, 40] : 60);
   }
+  // 휴대폰 진동(화면을 한 번이라도 누른 뒤에만 브라우저가 허락해요)
+  function buzz(p) { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(p); }
 
   // 아이템마다 날아가는 모습: 신기전(불꼬리 로켓 3발과 폭발), 물풍선(포물선을 그리며 날아가 터짐),
   // 마름쇠(뒤로 흩뿌림), 비격진천뢰(큰 충격파), 막기(날아온 아이템이 방패에 튕겨 나감)
@@ -836,7 +837,7 @@
   }
 
   // ---------- 몬스터 사냥 ----------
-  const PREY = { dokkaebi: '잊힘 도깨비불', eoduksini: '어둑시니', gumiho: '구미호', bulgasari: '불가사리', duoksini: '두억시니', gangcheori: '강철이', imugi: '이무기' };
+  const PREY = { dokkaebi: '잊힘 도깨비불', eoduksini: '어둑시니', gumiho: '구미호', hyeonmu: '현무', geumdwaeji: '금돼지', bulgae: '불개', dalgyal: '달걀귀신', yagwanggwi: '야광귀', bulgasari: '불가사리', duoksini: '두억시니', gangcheori: '강철이', imugi: '이무기' };
   const TEAM = { blue: '청팀', white: '백팀' };
   const monId = () => (me.mon && me.mon.id) || (me.mon && me.mon.k === 'big' ? 'eoduksini' : 'dokkaebi');
   let preyLoaded = false;
@@ -844,6 +845,7 @@
     if (preyLoaded) return;
     preyLoaded = true;
     const e = G.HUNT_ERAS[0];
+    G.HUNT_ERAS.forEach(x => { new Image().src = `img/weapons/${x.w}.webp`; });
     [`maps/${e.map}`, `monsters/${e.small}`, `monsters/${e.big}`, 'monsters/imugi'].forEach(f => { new Image().src = `img/${f}.webp`; });
   }
   const preyImg = id => `<img src="img/monsters/${id}.webp" alt="">`;
@@ -878,57 +880,130 @@
   function huntRight(btn, st, now) {
     const q = cur.q, boss = inFinal(now);
     st.c++;
+    const before = G.huntLevel(me).lv;
     me.correct++;
     me.openQ = null;
-    me.streak = (me.streak || 0) + 1;
-    const hp = me.mon && me.mon.hp, name = PREY[monId()], r = G.huntHit(me, true, boss);
+    const name = PREY[monId()], r = G.huntHit(me, true, boss), up = G.huntLevel(me).lv > before;
     me.movedAt = now;
-    me.fx = { type: r.kill ? 'slay' : 'hunt', at: now, k: r.k, pts: r.pts };
+    me.fx = { type: r.kill ? 'slay' : 'hunt', at: now, k: r.k, pts: r.pts, sp: r.special };
     save();
     btn.classList.add('right');
     // 맞힌 용어가 그대로 필살기 이름이 돼요(긴 문장이면 '정답!')
     const word = q.type === 'ox' ? '' : String(q.type === 'sa' ? q.answer : q.choices[q.answer]);
-    flash('good', word && word.length <= 12 ? word + '!' : '정답!',
-      boss ? '이무기에게 명중!' : r.kill ? `${josa(name, '을', '를')} 잡았어요 +${r.pts}점` : `명중! +${r.pts}점, ${hp - 1}번 더 맞혀요`);
+    const sp = r.special ? '필살기! ' : '', say = () => flash('good', word && word.length <= 12 ? word + '!' : '정답!',
+      sp + (boss ? '이무기에게 명중!' : r.kill ? (r.k === 'big' ? `우두머리 ${josa(name, '을', '를')} 이겼어요 +${r.pts}점` : `${josa(name, '을', '를')} 잡았어요 +${r.pts}점`) : `명중! +${r.pts}점, ${me.mon.hp}번 더 맞혀요`));
+    const wait = r.special ? CUTIN : 0;
     phase = 'feedback';
-    phaseUntil = now + 1100;
+    phaseUntil = now + 1100 + (r.special ? wait + 400 : 0) + (up ? 900 : 0);
     updateStatus(true);
-    const mon = $('#haMon');
-    if (mon) mon.animate(r.kill ? [{ transform: 'none', opacity: 1 }, { transform: 'scale(1.25) rotate(8deg)', opacity: 1, offset: .3 }, { transform: 'scale(.2) rotate(40deg)', opacity: 0 }]
-      : [{ transform: 'none', filter: 'brightness(1)' }, { transform: 'translateX(14px)', filter: 'brightness(2.2)' }, { transform: 'translateX(-10px)' }, { transform: 'none', filter: 'brightness(1)' }], { duration: r.kill ? 1200 : 400, easing: 'ease-out' });
-    if ($('#haHero')) $('#haHero').animate([{ transform: 'none' }, { transform: 'translate(45%, -14%)', offset: .3 }, { transform: 'none' }], { duration: 500, easing: 'ease-out' });
+    if (r.special) { cutin(); setTimeout(say, wait); } else say();
+    strike(r.kill, r.special, wait);
+    if (up) levelUp(wait + 850);
+  }
+  // 몬스터가 떨어지듯 나타나 숨 쉬듯 움직여요
+  function appear() {
+    const m = $('#haMon');
+    if (m.dataset.k === 'big') { // 우두머리 등장 알림
+      const e = haFx('div', 'ha-up ha-chief', `<b>${PREY[monId()]} 등장!</b><span>${G.huntEra(me).name} 우두머리</span>`);
+      e.animate([{ opacity: 0, transform: 'scale(1.6)' }, { opacity: 1, transform: 'none', offset: .15 }, { opacity: 1, transform: 'none', offset: .8 }, { opacity: 0, transform: 'none' }], { duration: 1500, easing: 'ease-out', fill: 'both' }).onfinish = () => e.remove();
+      buzz(80);
+    }
+    m.animate([{ transform: 'translateY(-60%) scale(1.4)', opacity: 0 }, { transform: 'none', opacity: 1, offset: .7 }, { transform: 'scale(1.06, .94)', offset: .85 }, { transform: 'none' }], { duration: 420, easing: 'ease-out' });
+    m.firstChild.animate([{ transform: 'none' }, { transform: 'scale(1.03, 1.05)' }], { duration: 1400, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
+  }
+  // 공격: 몬스터 앞까지 달려가 베고 돌아와요. 1.1초(정답 알림이 떠 있는 동안) 안에 끝나요
+  const SLASH = '<svg viewBox="0 0 330 190"><path d="M5 178Q170 150 325 8Q205 176 5 178Z"/><path d="M40 60Q180 84 300 180Q160 124 40 60Z"/></svg>';
+  function strike(kill, special, wait) {
+    const mon = $('#haMon'), hero = $('#haHero'), arena = $('#mini');
+    if (!mon || !hero) return;
+    const a = hero.getBoundingClientRect(), b = mon.getBoundingClientRect(), o = arena.getBoundingClientRect();
+    const dx = Math.max(0, b.left - a.right + a.width * .3), w = G.huntEra(me).w, hit = special ? HUNTFX.HIT - 40 : 290;
+    if (special) HUNTFX.fire(arena, w, { x: a.left - o.left + a.width * .75, y: a.top - o.top + a.height * .5 }, { x: b.left - o.left + b.width / 2, y: b.top - o.top + b.height / 2 }, { delay: wait, size: a.height * .62 });
+    if (special && w !== 'dagger') hero.animate([{ transform: 'none' }, { transform: 'translateX(-10%) rotate(-5deg)', offset: .3 }, { transform: 'translateX(9%) rotate(4deg)', offset: .5 }, { transform: 'none' }], { duration: 800, delay: wait, easing: 'ease-in-out' });
+    else hero.animate([{ transform: 'none' }, { transform: 'translateX(-12%) scale(.97)', offset: .12 }, { transform: `translate(${dx}px, -8%) scale(1.06)`, offset: .32 }, { transform: `translate(${dx}px, -8%) scale(1.06)`, offset: .55 }, { transform: 'none' }], { duration: 850, delay: wait, easing: 'ease-in-out' });
+    (!special ? [0] : w === 'dagger' ? [0, 1, 2] : []).forEach(i => { // 동검 필살기는 세 번 베요
+      const cut = haFx('i', 'ha-cut' + (kill || special ? ' kill' : ''), SLASH);
+      cut.style.cssText = `left:${b.left - o.left - b.width * .15}px;top:${b.top - o.top}px;width:${b.width * 1.3}px;height:${b.height}px;rotate:${[0, 64, -38][i]}deg`;
+      cut.animate([{ opacity: 1, clipPath: 'inset(0 100% 0 0)' }, { opacity: 1, clipPath: 'inset(0 0 0 0)', offset: .4 }, { opacity: 0, clipPath: 'inset(0 0 0 70%)' }], { duration: 420, delay: wait + 260 + i * 110, easing: 'ease-out', fill: 'both' }).onfinish = () => cut.remove();
+    });
+    mon.animate(kill ? [{ transform: 'none', opacity: 1, filter: 'brightness(1)' }, { transform: 'translateX(8%) scale(1.08)', opacity: 1, filter: 'brightness(2.4)', offset: .25 }, { transform: 'translateY(-16%) scale(1.14)', opacity: 0, filter: 'brightness(2.4)' }]
+      : [{ transform: 'none', filter: 'brightness(1)' }, { transform: 'translateX(9%) skewX(-5deg)', filter: 'brightness(2.4)' }, { transform: 'translateX(-5%)' }, { transform: 'none', filter: 'brightness(1)' }], { duration: kill ? 800 : 400, delay: wait + hit, easing: 'ease-out', fill: kill ? 'forwards' : 'none' }).onfinish = e => { if (kill) setTimeout(() => e.target.cancel(), 200); };
+    arena.animate([{ transform: 'none' }, { transform: 'translate(6px, -4px)' }, { transform: 'translate(-6px, 4px)' }, { transform: 'none' }], { duration: 260, delay: wait + hit + 10, iterations: special ? 2 : 1 });
+  }
+  // 사냥 장면 위에 잠깐 얹는 효과 하나
+  function haFx(tag, cls, html) {
+    const e = document.createElement(tag);
+    e.className = cls;
+    e.innerHTML = html || '';
+    $('#mini').appendChild(e);
+    return e;
+  }
+  // 필살기: 내 인물이 크게 지나가는 띠를 보여 준 뒤에 베요
+  const CUTIN = 650;
+  function cutin() {
+    const e = haFx('div', 'ha-cutin', `<img src="${$('#haHero').src}" alt=""><b><img src="img/weapons/${G.huntEra(me).w}.webp" alt=""><span><small>필살기!</small>${G.huntEra(me).skill}</span></b>`), t = { duration: CUTIN + 100, fill: 'both' };
+    e.animate([{ clipPath: 'inset(50% 0)' }, { clipPath: 'inset(0)', offset: .2 }, { clipPath: 'inset(0)', offset: .8 }, { clipPath: 'inset(50% 0)' }], t).onfinish = () => e.remove();
+    e.firstChild.animate([{ transform: 'translateX(-60%)' }, { transform: 'none', offset: .3 }, { transform: 'translateX(8%)' }], t);
+    e.lastChild.animate([{ transform: 'translateX(60%)', opacity: 0 }, { transform: 'none', opacity: 1, offset: .35 }, { transform: 'translateX(-4%)', opacity: 1 }], t);
+    buzz([30, 40, 90]);
+  }
+  // 레벨 업: 빛기둥이 솟고 새 레벨과 칭호가 떠올라요
+  function levelUp(delay) {
+    const L = G.huntLevel(me), beam = haFx('i', 'ha-beam'), e = haFx('div', 'ha-up', `<b>레벨 업!</b><span>Lv.${L.lv} ${L.title}</span>`), t = { duration: 1150, delay, fill: 'both', easing: 'ease-out' };
+    beam.animate([{ opacity: 0, transform: 'scaleY(0)' }, { opacity: 1, transform: 'none', offset: .25 }, { opacity: 0, transform: 'scaleX(.3)' }], t).onfinish = () => beam.remove();
+    e.animate([{ opacity: 0, transform: 'translateY(40%) scale(.7)' }, { opacity: 1, transform: 'none', offset: .25 }, { opacity: 1, transform: 'none', offset: .8 }, { opacity: 0, transform: 'translateY(-30%)' }], t).onfinish = () => e.remove();
+  }
+  // 반격: 몬스터가 달려들어 내 인물을 치고, 이무기가 아니면 달아나요. 점수는 줄지 않아요
+  const COUNTER = 600; // 이만큼 보여 준 뒤 정답을 띄워요
+  function counter(boss) {
+    const hero = $('#haHero'), mon = $('#haMon'), hurt = haFx('i', 'ha-hurt');
+    const a = hero.getBoundingClientRect(), b = mon.getBoundingClientRect(), dx = Math.min(0, a.right - b.left - a.width * .3);
+    mon.animate([{ transform: 'none' }, { transform: 'translateX(8%) scale(1.04)', offset: .1 }, { transform: `translate(${dx}px, -6%) scale(1.15)`, offset: .26 }, { transform: `translate(${dx}px, -6%) scale(1.15)`, offset: .36 }, { transform: 'none', opacity: 1, offset: .62 }, boss ? { transform: 'none' } : { transform: 'translate(120%, -10%) scale(.7)', opacity: 0 }], { duration: 1300 }).onfinish = () => { if (!boss && arenaKey !== 'imugi') { arenaKey = ''; mon.innerHTML = ''; } };
+    hero.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateX(-22%) rotate(-12deg)', opacity: .35 }, { transform: 'translateX(-22%) rotate(-12deg)', opacity: 1 }, { transform: 'translateX(-10%) rotate(-5deg)', opacity: .35 }, { transform: 'none', opacity: 1 }], { duration: 620, delay: 340, easing: 'ease-out' });
+    hurt.animate([{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 0 }], { duration: 700, delay: 320, fill: 'both' }).onfinish = () => hurt.remove();
+    $('#mini').animate([{ transform: 'none' }, { transform: 'translate(-9px, 5px)' }, { transform: 'translate(8px, -5px)' }, { transform: 'none' }], { duration: 280, delay: 340 });
+    buzz([0, 340, 120]);
   }
   // 틀리면 정답을 잠깐 보여 주고 다음 문제로 넘어가요. 이 문제는 나중에 되살아나요(pickQuestion이 덜 맞힌 문제부터 내요)
   function huntWrong(title, now) {
-    const fled = me.mon && !inFinal(now) ? PREY[monId()] : '';
-    G.huntHit(me, false, inFinal(now));
+    const boss = inFinal(now), who = boss ? '이무기' : PREY[monId()];
+    G.huntHit(me, false, boss);
     me.openQ = null;
-    me.streak = 0;
     save();
     const box = $('#answers');
     box.className = 'answers is-key';
-    box.innerHTML = `<div class="key-card" role="status"><small>${escapeHtml(title)} 정답은</small><b>${escapeHtml(G.conceptCards([cur.q])[0].a)}</b><span>${fled ? josa(fled, '이', '가') + ' 달아났어요. ' : ''}이 문제는 나중에 되살아나요</span></div>`;
+    box.innerHTML = `<div class="key-card" role="status"><small>${escapeHtml(title)} 정답은</small><b>${escapeHtml(G.conceptCards([cur.q])[0].a)}</b><span>${josa(who, '이', '가')} 반격하고 ${boss ? '버텨요' : '달아났어요'}. 이 문제는 나중에 되살아나요</span></div>`;
+    box.firstChild.animate([{ opacity: 0, transform: 'scale(.92)' }, { opacity: 1, transform: 'none' }], { duration: 200, delay: COUNTER, fill: 'backwards', easing: 'ease-out' });
     phase = 'feedback';
-    phaseUntil = now + C.hunt.answerSeconds * 1000;
+    phaseUntil = now + COUNTER + C.hunt.answerSeconds * 1000;
     updateStatus(true);
+    counter(boss);
   }
-  // 위쪽 사냥 장면: 내 인물의 뒷모습과 지금 몬스터, 체력
+  // 사냥 장면: 내 인물과 지금 몬스터, 체력. 세로에서는 위쪽 작은 창, 가로에서는 화면 가득(play.css)
   function buildArena() {
     const h = A.hero((myP && myP.car) || 0);
     $('#mini').setAttribute('aria-label', '내 인물이 몬스터와 싸우는 모습');
-    $('#mini').innerHTML = `<img id="haHero" src="img/heroes/${h.id}-back.png" alt=""><div id="haMon"></div><div id="haHp"><b></b><i><u></u></i></div>`;
+    $('#mini').innerHTML = `<div class="ha-ember" aria-hidden="true">${'<i></i>'.repeat(8)}</div><div id="haMon"></div><img id="haHero" src="img/heroes/${h.id}.png" alt=""><div id="haMe"><b></b><i><u></u></i></div><div id="haHp"><b></b><i><u></u></i></div>`;
   }
   let arenaKey = '';
+  const specialCharge = () => (me.streak || 0) % C.hunt.specialEvery; // 필살기까지 쌓인 연속 정답
   function renderHunt() {
     const now = DB.now(), boss = inFinal(now), list = approved(), all = Object.assign({}, states, { [uid]: me });
     const k = boss ? 'boss' : me.mon ? me.mon.k : '', id = boss ? 'imugi' : k ? monId() : '';
     // 방금 잡은 몬스터는 사라지는 장면이 끝난 뒤에 지워요
     if (phase !== 'feedback' || boss) {
-      if (arenaKey !== id) { arenaKey = id; $('#haMon').innerHTML = id ? preyImg(id) : ''; $('#haMon').dataset.k = k; }
+      if (arenaKey !== id) { arenaKey = id; $('#haMon').innerHTML = id ? preyImg(id) : ''; $('#haMon').dataset.k = k; if (id) appear(); }
     }
     const b = boss ? G.huntBoss(list, all) : { max: k === 'big' ? C.hunt.bigHp : 1, left: k ? me.mon.hp : 0 };
     $('#haHp').classList.toggle('hidden', !k);
-    if (k) { $('#haHp b').textContent = PREY[id] + (boss ? ' (반 전체)' : ''); $('#haHp u').style.width = b.left / b.max * 100 + '%'; }
+    if (k) { $('#haHp b').textContent = (k === 'big' ? '우두머리 ' : '') + PREY[id] + (boss ? ' (반 전체)' : ''); $('#haHp u').style.width = b.left / b.max * 100 + '%'; }
+    // 레벨과 칭호. 칭호가 오르면 인물의 빛깔이 바뀌고, 필살기가 준비되면 금빛이 돼요
+    const L = G.huntLevel(me);
+    $('#haMe b').textContent = `Lv.${L.lv} ${L.title}`;
+    $('#haMe u').style.width = L.fill * 100 + '%';
+    $('#mini').dataset.tier = L.tier;
+    $('#mini').classList.toggle('ready', phase === 'question' && specialCharge() === C.hunt.specialEvery - 1);
+    renderMarks();
     const sc = G.huntScore(list, all);
     $('#stScene').textContent = boss ? '이무기 총공격! 청팀·백팀이 힘을 합쳐요' : `청팀 ${sc.blue} : ${sc.white} 백팀`;
     $('#stRank').textContent = me.pos || 0;
@@ -938,7 +1013,7 @@
     const e = G.huntEra(me);
     showScene(e.scene[1], e.scene[0]);
     // 같은 시대를 걷는 친구들
-    if (phase === 'map') world.friends(list.filter(p => p.uid !== uid && (states[p.uid] || {}).xy && (states[p.uid].era || 0) === (me.era || 0)).map(p => ({ uid: p.uid, nick: p.nick, hero: p.car, team: p.team, xy: states[p.uid].xy })));
+    if (phase === 'map') world.friends(list.filter(p => p.uid !== uid && (states[p.uid] || {}).xy && (states[p.uid].era || 0) === (me.era || 0)).map(p => ({ uid: p.uid, nick: p.nick, lv: G.huntLevel(states[p.uid]).lv, hero: p.car, team: p.team, xy: states[p.uid].xy })));
   }
 
   function listenHits() {
@@ -1121,7 +1196,10 @@
     if (me && me.turboLeft > 0) marks.push(`${C.items.turbo.icon} 질주 중 (${me.turboLeft}칸 남음)`);
     if (me && me.shield) marks.push(`${C.items.shield.icon} ${C.items.shield.name} 있음`);
     if (me && me.ginseng) marks.push(`${C.items.ginseng.icon} ${C.items.ginseng.name} 있음`);
-    if (me && me.streak >= 2) marks.push(`🔥 ${me.streak}연속 정답 중`);
+    if (me && huntMode()) {
+      const n = specialCharge(), max = C.hunt.specialEvery;
+      marks.push(n === max - 1 ? '🔥 다음 정답은 필살기!' : `필살기 ${'◆'.repeat(n)}${'◇'.repeat(max - n)}`);
+    } else if (me && me.streak >= 2) marks.push(`🔥 ${me.streak}연속 정답 중`);
     if (me && inFinal(now) && !huntMode()) marks.push('⚡ 역전 구간: 정답 2칸');
     if (me && now - (me.windAt || 0) < 5000) marks.push('🌬️ 선두 맞바람');
     const text = marks.join(' · ');
@@ -1294,7 +1372,7 @@
     $('#doneCar').innerHTML = A.carSVG((myP && myP.car) || 0);
     $('#doneTitle').textContent = !huntMode() ? '레이스 끝!' : G.huntBoss(approved(), states).left ? '사냥 끝!' : '이무기를 물리쳤어요!';
     $('#doneRank').textContent = r && myP && myP.status === 'approved' ? '순위는 큰 화면 시상대에서 확인해요' : '';
-    $('#doneStat').textContent = me ? (huntMode() ? `${G.huntEra(me).name}까지 탐험했어요. 내 점수 ${me.pos || 0}점, 잡은 몬스터 ${me.kills || 0}마리, ` : '') + `정답 ${me.correct}개, 오답 ${me.wrong}개` : '이번 레이스는 끝났어요.';
+    $('#doneStat').textContent = me ? (huntMode() ? `Lv.${G.huntLevel(me).lv} ${G.huntLevel(me).title}, ${G.huntEra(me).name}까지 탐험했어요. 내 점수 ${me.pos || 0}점, 잡은 몬스터 ${me.kills || 0}마리, 이긴 우두머리 ${[...(me.chief || 0).toString(2)].filter(b => b === '1').length}마리, ` : '') + `정답 ${me.correct}개, 오답 ${me.wrong}개` : '이번 레이스는 끝났어요.';
     show('#sDone');
   }
 

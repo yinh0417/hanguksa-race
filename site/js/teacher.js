@@ -1282,7 +1282,7 @@
     return G.rankSecret(meta, now);
   }
 
-  let lastCountShown = null, lastTickSec = null, finalOn = false, secretOn = false, lastSongName = null, trackToastFor = null;
+  let lastCountShown = null, lastTickSec = null, finalOn = false, slainAt = 0, secretOn = false, lastSongName = null, trackToastFor = null;
   // 지금 화면에 맞는 음악이 나오게 늘 맞춰요: 대기실은 대기실 음악, 레이스는 레이스 음악, 카운트다운·쉬는 시간은 조용히.
   // 레이스 도중에 화면을 다시 열거나 다른 앱에 다녀와도 여기서 바로잡아요.
   function syncBgm(now) {
@@ -1355,7 +1355,8 @@
       const ap = approvedList();
       const allDone = ap.length > 0 && ap.every(p => states[p.uid] && states[p.uid].finishedAt);
       const slain = huntMode() && finalOn && !G.huntBoss(ap, states).left; // 이무기를 잡으면 바로 끝나요
-      if (now >= meta.endAt || (now > meta.startAt && allDone) || slain) finishRace();
+      slainAt = slain ? slainAt || now : 0;
+      if (now >= meta.endAt || (now > meta.startAt && allDone) || (slain && now - slainAt > 2600)) finishRace(); // 이무기가 쓰러지는 장면을 보고 끝나요
     }
   }
 

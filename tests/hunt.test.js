@@ -5,13 +5,28 @@ for (const f of ['config', 'rules']) (0, eval)(fs.readFileSync(path.join(__dirna
 const G = window.GAME, H = window.APP_CONFIG.hunt;
 
 let s = { mon: { k: 'small', hp: 1 } };
-assert.deepStrictEqual(G.huntHit(s, true, false), { k: 'small', pts: H.hit, kill: true });
+assert.deepStrictEqual(G.huntHit(s, true, false), { k: 'small', pts: H.hit, kill: true, special: false });
 assert.strictEqual(s.kills, 1); assert.strictEqual(s.mon, null);
 
 s = { mon: { k: 'big', hp: H.bigHp } };
 for (let i = 1; i < H.bigHp; i++) assert.strictEqual(G.huntHit(s, true, false).kill, false);
-assert.strictEqual(G.huntHit(s, true, false).kill, true);
-assert.strictEqual(s.pos, H.hit * H.bigHp + H.bigBonus);
+assert.deepStrictEqual(G.huntHit(s, true, false), { k: 'big', pts: H.hit * 2 + H.bigBonus, kill: true, special: true }); // 3연속째는 필살기
+assert.strictEqual(s.pos, H.hit * (H.bigHp + 1) + H.bigBonus);
+
+s = { era: 2, chief: 1, mon: { k: 'big', hp: 1 } }; G.huntHit(s, true, false); // 이긴 우두머리는 시대별로 기억해요
+assert.strictEqual(s.chief, 5);
+for (const f of ['small', 'big']) G.HUNT_ERAS.forEach(e => assert(fs.existsSync(path.join(__dirname, `../site/img/monsters/${e[f]}.webp`)), e[f]));
+G.HUNT_ERAS.forEach(e => assert(fs.existsSync(path.join(__dirname, `../site/img/weapons/${e.w}.webp`)), e.w));
+assert.strictEqual(new Set(G.HUNT_ERAS.map(e => e.big)).size, G.HUNT_ERAS.length); // 우두머리는 시대마다 달라요
+s = { streak: H.specialEvery - 1, mon: { k: 'big', hp: 3 } }; // 필살기는 체력을 둘 깎아요
+assert.strictEqual(G.huntHit(s, true, false).kill, false); assert.strictEqual(s.mon.hp, 1);
+s = { streak: H.specialEvery - 1 }; G.huntHit(s, true, true); // 이무기에게도 2배, 팀 점수에는 들어가지 않아요
+assert.strictEqual(s.dmg, 2); assert.strictEqual(G.huntScore([{ uid: 'a', team: 'blue' }], { a: s }).blue, 0);
+G.huntHit(s, false, true); assert.strictEqual(s.streak, 0); assert.strictEqual(G.huntHit(s, true, true).special, false); // 틀리면 처음부터
+
+assert.deepStrictEqual(G.huntLevel({}), { lv: 1, tier: 0, title: '새내기 탐험가', fill: 0 });
+assert.strictEqual(G.huntLevel({ correct: 3 }).lv, 2); assert.strictEqual(G.huntLevel({ correct: 4 }).title, '몬스터 추적자');
+assert.deepStrictEqual(G.huntLevel({ correct: 99 }), { lv: 10, tier: 4, title: '전설의 사냥꾼', fill: 1 });
 
 s = { pos: 10, mon: { k: 'big', hp: 2 } }; // 틀리면 달아나고 점수는 그대로
 G.huntHit(s, false, false);

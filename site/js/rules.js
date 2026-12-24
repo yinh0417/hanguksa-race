@@ -166,19 +166,19 @@
   }
 
   // ---------- 몬스터 사냥 ----------
-  // 학생 기록: pos 점수, dmg 이무기에게 준 피해(정답 수), kills 잡은 몬스터 수, mon 지금 사냥감 { k: 'small'|'big', hp, id 그림 }
-  //            era 지금 있는 시대(HUNT_ERAS 차례), gate 이 시대에서 잡은 수(문을 여는 데 씀), xy 지도 위 자리(0~1000)
+  // 학생 기록: pos 점수, dmg 이무기에게 준 피해(정답 1, 필살기 2), kills 잡은 몬스터 수, mon 지금 사냥감 { k: 'small'|'big', hp, id 그림 }
+  //            era 지금 있는 시대(HUNT_ERAS 차례), gate 이 시대에서 잡은 수(문을 여는 데 씀), chief 우두머리를 이긴 시대(비트), xy 지도 위 자리(0~1000)
   // 선사 시대에서 출발해 몬스터를 잡아 '시대의 문'을 열고 다음 시대로 가요
-  // map 지도(img/maps), scene 싸울 때 배경(ERAS의 id와 장면), come 이 시대로 들어올 때 보여 주는 말, small·big 나오는 몬스터(img/monsters)
+  // map 지도(img/maps), scene 싸울 때 배경(ERAS의 id와 장면), come 이 시대로 들어올 때 보여 주는 말, small 작은 몬스터·big 그 시대의 우두머리(img/monsters), w·skill 그 시대의 필살기 무기(img/weapons, huntfx.js)와 이름
   const HUNT_ERAS = [
-    { map: 'pre', name: '선사 시대', scene: ['e1', 0], small: 'dokkaebi', big: 'eoduksini', come: '돌을 다듬어 사냥하던 때부터 농사를 시작한 때까지' },
-    { map: 'gojoseon', name: '고조선과 여러 나라', scene: ['e1', 3], small: 'dokkaebi', big: 'gumiho', come: '우리 역사 첫 나라 고조선이 서고, 여러 나라가 자라났어요' },
-    { map: 'three', name: '삼국 시대', scene: ['e2', 0], small: 'gumiho', big: 'eoduksini', come: '고구려, 백제, 신라가 힘을 겨루며 발전했어요' },
-    { map: 'namguk', name: '남북국 시대', scene: ['e2', 3], small: 'dokkaebi', big: 'gumiho', come: '삼국 통일 전쟁을 지나 통일 신라와 발해가 나란히 섰어요' },
-    { map: 'goryeo', name: '고려 시대', scene: ['e3', 0], small: 'dokkaebi', big: 'bulgasari', come: '후삼국을 통일한 고려가 새 시대를 열었어요' },
-    { map: 'joseon', name: '조선 시대', scene: ['e4', 0], small: 'duoksini', big: 'gangcheori', come: '1392년, 유교를 바탕으로 한 조선이 세워졌어요' },
-    { map: 'open', name: '개항기와 대한제국', scene: ['e6', 0], small: 'duoksini', big: 'bulgasari', come: '1876년 강화도 조약으로 항구를 열었어요' },
-    { map: 'indep', name: '일제 강점기 독립운동', scene: ['e7a', 0], small: 'dokkaebi', big: 'eoduksini', come: '1910년 나라를 빼앗겼지만, 독립운동은 멈추지 않았어요' }
+    { map: 'pre', name: '선사 시대', scene: ['e1', 0], small: 'dokkaebi', big: 'eoduksini', w: 'spear', skill: '돌창 던지기', come: '돌을 다듬어 사냥하던 때부터 농사를 시작한 때까지' },
+    { map: 'gojoseon', name: '고조선과 여러 나라', scene: ['e1', 3], small: 'dokkaebi', big: 'gumiho', w: 'dagger', skill: '비파형 동검 베기', come: '우리 역사 첫 나라 고조선이 서고, 여러 나라가 자라났어요' },
+    { map: 'three', name: '삼국 시대', scene: ['e2', 0], small: 'dalgyal', big: 'hyeonmu', w: 'stone', skill: '투석기 돌벼락', come: '고구려, 백제, 신라가 힘을 겨루며 발전했어요' },
+    { map: 'namguk', name: '남북국 시대', scene: ['e2', 3], small: 'dokkaebi', big: 'geumdwaeji', w: 'crossbow', skill: '쇠뇌 쏘기', come: '삼국 통일 전쟁을 지나 통일 신라와 발해가 나란히 섰어요' },
+    { map: 'goryeo', name: '고려 시대', scene: ['e3', 0], small: 'dalgyal', big: 'bulgasari', w: 'cannon', skill: '화포 발사', come: '후삼국을 통일한 고려가 새 시대를 열었어요' },
+    { map: 'joseon', name: '조선 시대', scene: ['e4', 0], small: 'yagwanggwi', big: 'gangcheori', w: 'rocket', skill: '신기전 발사', come: '1392년, 유교를 바탕으로 한 조선이 세워졌어요' },
+    { map: 'open', name: '개항기와 대한제국', scene: ['e6', 0], small: 'yagwanggwi', big: 'duoksini', w: 'musket', skill: '화승총 사격', come: '1876년 강화도 조약으로 항구를 열었어요' },
+    { map: 'indep', name: '일제 강점기 독립운동', scene: ['e7a', 0], small: 'dokkaebi', big: 'bulgae', w: 'torch', skill: '만세의 횃불', come: '1910년 나라를 빼앗겼지만, 독립운동은 멈추지 않았어요' }
   ];
   const huntEra = s => HUNT_ERAS[Math.max(0, Math.min(HUNT_ERAS.length - 1, (s && s.era) || 0))];
   const huntGateOpen = s => (s.era || 0) < HUNT_ERAS.length - 1 && (s.gate || 0) >= C.hunt.gateKills;
@@ -188,21 +188,31 @@
     s.gate = 0;
     return true;
   }
+  // 레벨: 맞힌 문제 수로만 정해져요(되살아난 문제를 다시 맞혀도 올라요). 점수에는 영향이 없어요
+  const HUNT_LEVELS = [0, 2, 4, 7, 10, 13, 17, 22, 28, 34]; // 이만큼 맞히면 Lv.1, Lv.2 …
+  const HUNT_TITLES = ['새내기 탐험가', '몬스터 추적자', '역사 지킴이', '시대의 영웅', '전설의 사냥꾼']; // 두 레벨마다 바뀌는 칭호
+  function huntLevel(s) {
+    const n = (s && s.correct) || 0, i = HUNT_LEVELS.filter(c => c <= n).length - 1, next = HUNT_LEVELS[i + 1];
+    const tier = Math.floor(i / 2);
+    return { lv: i + 1, tier, title: HUNT_TITLES[tier], fill: next ? (n - HUNT_LEVELS[i]) / (next - HUNT_LEVELS[i]) : 1 };
+  }
   // 정답·오답 하나를 기록에 반영하고, 무슨 일이 있었는지 돌려줘요
   function huntHit(s, ok, boss) {
     const H = C.hunt, k = boss ? 'boss' : (s.mon && s.mon.k) || 'small';
     if (boss) s.mon = null;
+    s.streak = ok ? (s.streak || 0) + 1 : 0;
+    const special = ok && s.streak % H.specialEvery === 0, x = special ? 2 : 1; // 필살기: 점수와 피해 2배
     if (!ok) { // 큰 몬스터는 틀리면 달아나요
       s.mon = null;
-      return { k, pts: 0, kill: false };
+      return { k, pts: 0, kill: false, special };
     }
-    if (boss) { s.dmg = (s.dmg || 0) + 1; s.pos = (s.pos || 0) + H.hit; return { k, pts: H.hit, kill: false }; }
-    const hp = ((s.mon && s.mon.hp) || 1) - 1, kill = hp <= 0;
-    const pts = H.hit + (kill && k === 'big' ? H.bigBonus : 0);
+    if (boss) { s.dmg = (s.dmg || 0) + x; s.pos = (s.pos || 0) + H.hit * x; return { k, pts: H.hit * x, kill: false, special }; }
+    const hp = ((s.mon && s.mon.hp) || 1) - x, kill = hp <= 0;
+    const pts = H.hit * x + (kill && k === 'big' ? H.bigBonus : 0);
     s.pos = (s.pos || 0) + pts;
-    if (kill) { s.kills = (s.kills || 0) + 1; s.gate = (s.gate || 0) + 1; }
+    if (kill) { s.kills = (s.kills || 0) + 1; s.gate = (s.gate || 0) + 1; if (k === 'big') s.chief = (s.chief || 0) | 1 << (s.era || 0); }
     s.mon = kill ? null : Object.assign({}, s.mon, { k, hp });
-    return { k, pts, kill };
+    return { k, pts, kill, special };
   }
   // 팀 점수: 사냥으로 얻은 점수만(이무기 점수는 반 전체의 것). 인원이 다르면 많은 팀에 맞춰 적은 팀을 올려 줘요
   function huntScore(players, states) {
@@ -367,7 +377,7 @@
     bannedWordIn, normalizeNick,
     ITEMS, ERAS, era, shuffle, nextOrder, rollGoodItem, rollBadItem, rollYut, comboBonus, ranking, attackTarget,
     accuracy, sceneIndex, raceClock, rankSecret, conceptCards, questionStats, answerText, TEMPLATE, parseSheet, validateRow,
-    cleanQuestion, SAMPLE_7B, checkShort, choHint, huntHit, huntScore, huntBoss, huntTeams, HUNT_ERAS, huntEra, huntGateOpen, huntTravel,
+    cleanQuestion, SAMPLE_7B, checkShort, choHint, huntHit, huntScore, huntBoss, huntTeams, HUNT_ERAS, huntEra, huntLevel, huntGateOpen, huntTravel,
     timeLimit: q => (q.type === 'ox' ? C.timeLimit.ox : q.type === 'sa' ? (C.timeLimit.sa || 40) : C.timeLimit.mc) * 1000
   };
 })();

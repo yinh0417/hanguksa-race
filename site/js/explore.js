@@ -13,24 +13,23 @@
     el.id = 'huntMap';
     el.innerHTML = `<div class="hm-world"><div class="hm-gate"><i></i><b></b></div></div>
       <div class="hm-top"><b class="hm-era"></b><span class="hm-dots">${G.HUNT_ERAS.map(() => '<i></i>').join('')}</span><span class="hm-goal"></span></div>
-      <div class="hm-stick hidden"><i></i></div><p class="hm-tip">화면을 끌거나 가고 싶은 곳을 눌러 걸어가요</p><div class="hm-card hidden" role="status"></div>`;
+      <div class="hm-stick hidden"><i></i></div><p class="hm-tip">화면을 끌거나 가고 싶은 곳을 눌러 걸어가요</p><p class="hm-turn">휴대폰을 옆으로 돌리면 넓은 화면으로 사냥해요</p><div class="hm-card hidden" role="status"></div>`;
     host.appendChild(el);
     const $ = s => el.querySelector(s), world = $('.hm-world'), stick = $('.hm-stick'), card = $('.hm-card');
-    const heroId = A.hero(opts.hero).id, img = (id, back) => `img/heroes/${id}${back ? '-back' : ''}.png`;
-    new Image().src = img(heroId, true);
+    const heroId = A.hero(opts.hero).id, img = id => `img/heroes/${id}.png`; // 사냥에서는 늘 정면(뒷모습은 장애물 달리기에서만)
     const meEl = document.createElement('div');
     meEl.className = 'hm-p me';
-    meEl.innerHTML = `<img src="${img(heroId)}" alt="내 인물">`;
+    meEl.innerHTML = `<span></span><img src="${img(heroId)}" alt="내 인물">`;
     world.appendChild(meEl);
 
-    let S = null, x = 500, y = 860, mons = [], friends = {}, target = null, drag = null, keys = {}, busy = 0, idle = 0, sentAt = 0, sent = [0, 0], last = 0, raf = 0, on = false, eraShown = -1, back = false;
+    let S = null, x = 500, y = 860, mons = [], friends = {}, target = null, drag = null, keys = {}, busy = 0, idle = 0, sentAt = 0, sent = [0, 0], last = 0, raf = 0, on = false, eraShown = -1;
 
     function spawn(k) {
       const e = G.huntEra(S), id = e[k], m = { k, id, t: 0, dx: 0, dy: 0 };
       do { m.x = 160 + Math.random() * 680; m.y = 290 + Math.random() * 520; } while (Math.hypot(m.x - x, m.y - y) < 300);
       m.el = document.createElement('div');
       m.el.className = 'hm-m ' + k;
-      m.el.innerHTML = `<span>${k === 'big' ? '3문제 · 50점'.replace('3', window.APP_CONFIG.hunt.bigHp).replace('50', window.APP_CONFIG.hunt.hit * window.APP_CONFIG.hunt.bigHp + window.APP_CONFIG.hunt.bigBonus) : '1문제 · ' + window.APP_CONFIG.hunt.hit + '점'}</span><img src="img/monsters/${id}.webp" alt="">`;
+      m.el.innerHTML = `<span>${k === 'big' ? '우두머리 · 3문제 50점'.replace('3', window.APP_CONFIG.hunt.bigHp).replace('50', window.APP_CONFIG.hunt.hit * window.APP_CONFIG.hunt.bigHp + window.APP_CONFIG.hunt.bigBonus) : '1문제 · ' + window.APP_CONFIG.hunt.hit + '점'}</span><img src="img/monsters/${id}.webp" alt="">`;
       m.el.lastChild.animate([{ transform: 'none' }, { transform: 'translateY(-9px) scale(1.03)' }], { duration: 700 + Math.random() * 400, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
       world.appendChild(m.el);
       mons.push(m);
@@ -43,7 +42,7 @@
       mons = [];
       ['small', 'small', 'small', 'big'].forEach(spawn);
       $('.hm-era').textContent = e.name;
-      el.querySelectorAll('.hm-dots i').forEach((d, i) => { d.className = i < eraShown ? 'done' : i === eraShown ? 'now' : ''; });
+      el.querySelectorAll('.hm-dots i').forEach((d, i) => { d.className = (i < eraShown ? 'done' : i === eraShown ? 'now' : '') + ((S.chief || 0) >> i & 1 ? ' won' : ''); });
       const next = G.HUNT_ERAS[eraShown + 1];
       $('.hm-gate').classList.toggle('hidden', !next);
       if (next) { $('.hm-gate b').textContent = next.name; new Image().src = `img/maps/${next.map}.webp`; }
@@ -81,6 +80,7 @@
       if (!drag.moved && ev.type === 'pointerup') { const r = el.getBoundingClientRect(), k = scale(); target = { x: inX((ev.clientX - r.left + cam.x) / k), y: inY((ev.clientY - r.top + cam.y) / k) }; }
       drag = null;
       stick.classList.add('hidden');
+      stick.style.transform = stick.firstChild.style.transform = ''; // 가로 화면에서는 왼쪽 아래 제자리로(play.css)
     };
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
@@ -111,11 +111,7 @@
       idle = walking ? 0 : idle + dt;
       x = inX(x + vx * SPEED * dt);
       y = inY(y + vy * SPEED * dt);
-      if (walking) {
-        $('.hm-tip').classList.add('hidden');
-        const b = vy < -.35;
-        if (b !== back) { back = b; meEl.firstChild.src = img(heroId, b); }
-      }
+      if (walking) $('.hm-tip').classList.add('hidden');
       put(meEl, x, y, k, walking ? Math.sin(t / 75) * 5 + vx * 5 : 0, walking ? Math.abs(Math.sin(t / 75)) * 7 : 0);
 
       // 몬스터: 어슬렁거리다 가까워지면 다가와요. 가만히 서 있으면 먼저 찾아와요(문제를 쉬지 않고 풀게)
@@ -169,6 +165,9 @@
     return {
       open(state) {
         S = state;
+        const L = G.huntLevel(S);
+        meEl.firstChild.textContent = `Lv.${L.lv} ${L.title}`;
+        el.querySelectorAll('.hm-dots i').forEach((d, i) => d.classList.toggle('won', !!((S.chief || 0) >> i & 1))); // 우두머리를 이긴 시대는 별
         on = true; busy = 0; idle = 0; drag = null; keys = {}; target = null;
         stick.classList.add('hidden');
         el.classList.remove('hidden');
@@ -179,7 +178,7 @@
       },
       close() { on = false; if (S) S.xy = [Math.round(x), Math.round(y)]; el.classList.add('hidden'); cancelAnimationFrame(raf); raf = 0; },
       say,
-      // 같은 시대에 있는 친구 몇 명을 함께 보여 줘요: [{ uid, nick, hero, team, xy }]
+      // 같은 시대에 있는 친구 몇 명을 함께 보여 줘요: [{ uid, nick, lv, hero, team, xy }]
       friends(list) {
         const keep = {};
         list.slice(0, 5).forEach(p => {
@@ -188,10 +187,10 @@
             f = { x: p.xy[0], y: p.xy[1], el: document.createElement('div') };
             f.el.className = 'hm-p ' + (p.team || '');
             f.el.innerHTML = `<span></span><img src="${img(A.hero(p.hero).id)}" alt="">`;
-            f.el.firstChild.textContent = p.nick;
             world.appendChild(f.el);
           }
           f.tx = p.xy[0]; f.ty = p.xy[1];
+          if (f.lv !== p.lv) { f.lv = p.lv; f.el.firstChild.textContent = `Lv.${p.lv} ${p.nick}`; }
           keep[p.uid] = f;
         });
         Object.keys(friends).forEach(u => { if (!keep[u]) friends[u].el.remove(); });
